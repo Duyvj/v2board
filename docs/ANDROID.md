@@ -19,6 +19,12 @@ Mỗi thiết bị gửi một mã ổn định ở tiêu đề `X-HWID`. Mã d�
 
 Hạn mức áp dụng cho số máy đã liên kết. Tài khoản chưa mua gói được đăng nhập trên một máy và không nhận UUID sử dụng VPN. Phiên web không chiếm chỗ và không lấy được cấu hình VPN. Cơ chế này dựa trên mã do ứng dụng gửi. Nếu nghi ngờ UUID bị sao chép, hãy gỡ thiết bị và đợi node đồng bộ. Đổi khóa ký app hoặc đặt lại điện thoại có thể làm thay đổi mã máy.
 
+## Cảnh báo cho quản trị viên
+
+[Cảnh báo dùng chung UUID](CAI-DAT.md#canh-bao-uuid) chạy trên panel. Không cần sửa app, gửi nhịp báo từ điện thoại hay kiểm tra IP trước mỗi kết nối. Node gửi báo cáo UniProxy `alive` dạng `{"1000000000":["192.0.2.15","198.51.100.31"]}` với khóa là ID liên kết thiết bị do panel cấp. Số cổng và hậu tố node được loại bỏ khi đối chiếu IP. Bộ nhớ đệm riêng của tính năng dùng dấu băm HMAC theo từng liên kết để so sánh IP. Cơ chế thống kê IP trực tuyến sẵn có của V2Board vẫn hoạt động như trước.
+
+Chỉ quản trị viên được gọi `GET /api/v1/<đường-dẫn-quản-trị>/user/deviceAlerts?page=1`. Kết quả trả tối đa 10 mục mỗi trang, không trả UUID, X-HWID hay địa chỉ IP nguồn. API này không cần thiết cho ứng dụng Android.
+
 ## API chính
 
 Các đường dẫn dưới đây dùng tiền tố `/api/v1`. App gửi `Accept: application/json`, `Content-Language: vi-VN` và `X-HWID`. Sau khi đăng nhập, thêm `Authorization: Bearer <auth_data>` trên mọi yêu cầu. Không đưa mã phiên vào URL.

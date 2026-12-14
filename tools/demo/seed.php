@@ -3,8 +3,11 @@
 use App\Models\Plan;
 use App\Models\ServerVless;
 use App\Models\User;
+use App\Models\UserDevice;
 use App\Services\DeviceService;
+use App\Services\DeviceSharingService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
@@ -20,18 +23,20 @@ if (!Schema::hasTable('v2_user')) {
             Plan::create(['name' => $item[0], 'device_limit' => $item[1], 'transfer_enable' => $item[2],
                 'month_price' => 0, 'speed_limit' => null, 'group_id' => 1, 'show' => 1, 'sort' => $i + 1]);
         }
-        foreach (['moi', 'day', 'thu'] as $account) {
-            $paid = $account === 'thu';
+        foreach (['moi', 'day', 'thu', 'quantri', 'canhbao'] as $account) {
+            $paid = in_array($account, ['thu', 'canhbao'], true);
             $user = User::create([
                 'email' => $account . '@example.org', 'password' => password_hash('NoiVPN-2026', PASSWORD_DEFAULT),
+                'is_admin' => (int) ($account === 'quantri'),
                 'uuid' => (string)Str::uuid(), 'token' => Str::random(32),
                 'plan_id' => $paid ? 2 : null, 'group_id' => $paid ? 1 : null,
                 'u' => $paid ? 1145479892 : 0, 'd' => $paid ? 2084000000 : 0,
                 'transfer_enable' => $paid ? 150 * 1073741824 : 0, 'device_limit' => $paid ? 3 : null,
                 'expired_at' => $paid ? time() + 30 * 86400 : 0,
             ]);
-            if ($account === 'day') {
-                $demo = Request::create('/', 'POST', ['device_name' => 'Điện thoại mẫu'], [], [],
+            if ($account === 'day' || $account === 'canhbao') {
+                $name = $account === 'day' ? 'Điện thoại mẫu' : 'Pixel 8 · Máy mẫu';
+                $demo = Request::create('/', 'POST', ['device_name' => $name], [], [],
                     ['HTTP_X_HWID' => Str::random(36)]);
                 (new DeviceService($user))->bind($demo);
             }
@@ -40,4 +45,24 @@ if (!Schema::hasTable('v2_user')) {
             'server_port' => 18087, 'network' => 'tcp', 'tls' => 0, 'group_id' => [1],
             'rate' => '1', 'show' => 0, 'sort' => 1]);
     });
+}
+
+// Local-only example with documentation addresses. Never rebind a removed phone.
+$sample = UserDevice::where('user_id', User::where('email', 'canhbao@example.org')->value('id'))
+    ->where('name', 'Pixel 8 · Máy mẫu')->whereNotNull('slot')->value('id');
+if ($sample) {
+    $monitor = new DeviceSharingService();
+    // A restart starts a fresh two-minute example, even inside the previous TTL.
+    $monitor->capture('vless:1', []);
+    $monitor->scan();
+    $end = now();
+    try {
+        foreach ([120, 60, 0] as $offset) {
+            Carbon::setTestNow($end->copy()->subSeconds($offset));
+            $monitor->capture('vless:1', [$sample => ['192.0.2.15', '198.51.100.31']]);
+            $monitor->scan();
+        }
+    } finally {
+        Carbon::setTestNow();
+    }
 }

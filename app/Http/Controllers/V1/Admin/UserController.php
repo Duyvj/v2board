@@ -16,6 +16,7 @@ use App\Models\TicketMessage;
 use App\Models\User;
 use App\Services\AuthService;
 use App\Services\DeviceService;
+use App\Services\DeviceSharingService;
 use App\Utils\Helper;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -23,6 +24,16 @@ use Illuminate\Support\Facades\Cache;
 
 class UserController extends Controller
 {
+    public function deviceAlerts(Request $request, DeviceSharingService $service)
+    {
+        abort_unless(config('app.device_mode'), 404);
+        $request->validate(['page' => 'sometimes|integer|min:1']);
+        $enabled = (bool) config('app.device_sharing_alerts');
+        $result = $enabled ? $service->overview((int) $request->query('page', 1)) : ['data' => []];
+        return response()->json(['enabled' => $enabled] + $result)
+            ->header('Cache-Control', 'private, no-store');
+    }
+
     public function devices(Request $request)
     {
         abort_unless(config('app.device_mode'), 404);

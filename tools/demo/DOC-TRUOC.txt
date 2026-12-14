@@ -14,6 +14,7 @@ hoặc cung cấp node VPN đi Internet. Không dùng tài khoản hoặc mật 
    moi@example.org     Chưa mua gói, giới hạn 1 máy.
    day@example.org     Đã đủ 1 máy. Trên web, vào Thiết bị và gỡ máy mẫu.
    thu@example.org     Đã có gói Đồng hành, giới hạn 3 máy.
+   quantri@example.org Quản trị viên, có cảnh báo dùng chung UUID mô phỏng.
    Bạn cũng có thể đăng ký bằng email thử và chọn một gói 0 ₫ trên web.
 
 3. Cài APK trên Android 8.0 trở lên. Có thể chép tệp
@@ -37,6 +38,11 @@ hoặc cung cấp node VPN đi Internet. Không dùng tài khoản hoặc mật 
    Không dùng IP mạng LAN hoặc địa chỉ trên Internet qua HTTP.
 
 4. Thử các tình huống
+   • Đăng nhập web bằng quantri@example.org. Từ Tổng quan, mở cảnh báo
+     hoặc vào Tài khoản → Cảnh báo dùng chung UUID. Chọn Xem tài khoản
+     để xem máy mẫu của canhbao@example.org. Có thể gỡ riêng máy đó.
+     Dữ liệu minh họa gồm 2 IP trong 2 phút, không có kết nối VPN thật.
+     Mẫu chuyển sang “Đã ghi nhận” sau khi báo cáo hết hạn.
    • day@example.org bị chặn ở màn hình đăng nhập. Gỡ máy mẫu trên web
      rồi đăng nhập lại trên app. Web không chiếm chỗ thiết bị.
    • moi@example.org đăng nhập được và báo “Tài khoản chưa mua gói.”

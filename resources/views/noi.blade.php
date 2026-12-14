@@ -15,6 +15,7 @@
 </head>
 <body>
     <div id="root" data-brand="{{ $brand }}" data-apk="{{ $apk }}" data-currency="{{ $currency }}"
+         @if(config('noi_demo')) data-demo="1" @endif
          data-registration="{{ (int)!config('v2board.stop_register', 0) }}"
          data-email-verify="{{ (int)config('v2board.email_verify', 0) }}"
          data-invite="{{ (int)config('v2board.invite_force', 0) }}"

@@ -162,6 +162,31 @@ nav a[aria-current]{background:var(--pale);color:var(--green);--icon-fill:var(--
 .admin-tools form{max-width:520px;margin:16px 0}
 .admin-tools .field{margin-bottom:0}
 .admin-tools .device-row:last-child{padding-bottom:0}
+.sharing-banner a{display:flex;align-items:center;gap:12px;padding:15px 20px;border:1px solid #eddaac;background:#fff7e5;color:#805011;font-size:14px;font-weight:600;border-radius:15px}
+.sharing-banner a:hover{background:#ffefcb}
+.sharing-banner span{flex:1}
+.sharing-alerts{scroll-margin:18px;outline:none}
+.sharing-alerts .section-heading{margin:-8px -8px 0 0}
+.sharing-health{display:block;margin:1px 0 16px}
+.sharing-alerts .sharing-hint{display:flex;align-items:flex-start;gap:10px;padding:13px 16px;font-size:13px;color:#66522a;background:#fff8e8;border-radius:12px}
+.sharing-hint svg{margin-top:2px}
+.sharing-total{margin-top:20px;font-size:13px;color:var(--muted)}
+.sharing-total strong{color:var(--ink)}
+.sharing-row{padding:18px 0 13px}
+.sharing-row+.sharing-row,.sharing-pager{border-top:1px solid var(--line)}
+.sharing-row:last-child{padding-bottom:0}
+.sharing-device,.sharing-facts,.sharing-actions{display:flex;align-items:center;gap:13px}
+.sharing-device .tile{height:41px;width:41px}
+.sharing-device .past{background:#eef2ef;color:#566760}
+.sharing-device .past:before{background:#889a92}
+.sharing-facts{margin:12px 0 2px;gap:5px 12px;flex-wrap:wrap;font-size:13px;overflow-wrap:anywhere}
+.sharing-facts span{color:var(--muted)}
+.sharing-actions{margin-top:6px;justify-content:space-between;flex-wrap:wrap;gap:5px 12px}
+.sharing-actions .link{font-size:13px;gap:4px;padding:9px 0}
+.sharing-actions .remove{margin-right:-9px}
+.sharing-alerts .sharing-none{margin-top:18px;font-size:13px;color:var(--ink)}
+.sharing-pager{padding-top:12px}
+.sharing-pager button{border:1px solid var(--line)}
 .page-lede{font-size:15px}
 .page-lede strong{color:var(--ink)}
 .empty{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:9px;min-height:230px;text-align:center;padding:31px 12px}
@@ -272,6 +297,14 @@ dialog .wide{margin-top:13px}
     .order-row>strong{font-size:13px;min-width:0}
     .device-row small,.order-row small{font-size:11px}
     .account-profile .secondary{width:100%}
+    .sharing-banner a{padding:13px 15px;gap:9px;font-size:13px}
+    .sharing-health,.sharing-row small{font-size:12px}
+    .sharing-alerts .sharing-hint{padding:12px;font-size:12px}
+    .sharing-device{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px 11px}
+    .sharing-device .tile{grid-row:1/3;align-self:start;width:36px;height:38px}
+    .sharing-device .status{grid-column:2;font-size:11px}
+    .sharing-actions .link,.sharing-actions .remove{font-size:12px}
+    .sharing-actions .remove{padding-left:5px}
     .account-profile .avatar{width:44px;height:44px;font-size:17px}
     .address{font-size:12px}
     .actions{gap:9px}

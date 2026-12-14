@@ -477,27 +477,29 @@ class ServerService
         return $routes;
     }
 
+    private const NODE_MODELS = [
+        'v2node' => ServerV2node::class,
+        'vmess' => ServerVmess::class,
+        'shadowsocks' => ServerShadowsocks::class,
+        'trojan' => ServerTrojan::class,
+        'tuic' => ServerTuic::class,
+        'hysteria' => ServerHysteria::class,
+        'vless' => ServerVless::class,
+        'anytls' => ServerAnytls::class,
+    ];
+
+    // Only fetch identifiers for the background scan, never node credentials.
+    public function reportingNodes(): iterable
+    {
+        foreach (self::NODE_MODELS as $type => $model) {
+            foreach ($model::pluck('id') as $id) yield $type . ':' . $id;
+        }
+    }
+
     public function getServer($serverId, $serverType)
     {
-        switch ($serverType) {
-            case 'v2node':
-                return ServerV2node::find($serverId);
-            case 'vmess':
-                return ServerVmess::find($serverId);
-            case 'shadowsocks':
-                return ServerShadowsocks::find($serverId);
-            case 'trojan':
-                return ServerTrojan::find($serverId);
-            case 'tuic':
-                return ServerTuic::find($serverId);
-            case 'hysteria':
-                return ServerHysteria::find($serverId);
-            case 'vless':
-                return ServerVless::find($serverId);
-            case 'anytls':
-                return ServerAnytls::find($serverId);
-            default:
-                return false;
-        }
+        if (!is_string($serverType)) return false;
+        $model = self::NODE_MODELS[$serverType] ?? null;
+        return $model ? $model::find($serverId) : false;
     }
 }

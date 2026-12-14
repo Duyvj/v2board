@@ -38,11 +38,19 @@ $routes = [
     'user/order/fetch', 'user/order/getPaymentMethod', 'user/order/check',
     'user/order/cancel', 'user/order/checkout',
 ];
-if ($path !== '/' && (!str_starts_with($path, '/api/v1/') || !in_array(substr($path, 8), $routes, true))) {
+if ($path !== '/' && !str_starts_with($path, '/api/v1/')) {
     http_response_code(404);
     exit;
 }
 require __DIR__ . '/bootstrap.php';
+// Permit only the three admin actions used by the local device demo.
+// Laravel's admin middleware still authenticates each of these requests.
+$admin = hash('crc32b', config('app.key')) . '/user/';
+array_push($routes, $admin . 'devices', $admin . 'devices/remove', $admin . 'deviceAlerts');
+if ($path !== '/' && !in_array(substr($path, 8), $routes, true)) {
+    http_response_code(404);
+    exit;
+}
 $response = $kernel->handle($request);
 $response->send();
 $kernel->terminate($request, $response);

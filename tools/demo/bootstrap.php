@@ -48,6 +48,7 @@ config([
     'cache.default' => 'file', 'cache.stores.file.path' => $state . '/data',
     'logging.default' => 'single', 'queue.default' => 'sync',
     'app.timezone' => 'Asia/Ho_Chi_Minh', 'app.device_mode' => true,
+    'noi_demo' => true, 'app.device_sharing_alerts' => true,
     'v2board' => [
         'app_name' => 'Nối VPN', 'currency' => 'VND', 'currency_symbol' => '₫',
         'try_out_plan_id' => 0, 'email_verify' => 0, 'surplus_enable' => 0,

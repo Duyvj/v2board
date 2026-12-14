@@ -51,6 +51,7 @@ APP_ENV=production
 APP_DEBUG=false
 APP_URL=https://vpn.example.org
 APP_DEVICE_MODE=true
+APP_DEVICE_SHARING_ALERTS=true
 APP_TIMEZONE=Asia/Ho_Chi_Minh
 CACHE_DRIVER=redis
 QUEUE_CONNECTION=redis
@@ -135,6 +136,30 @@ Panel quản lý tài khoản và cấp cấu hình. Trên máy chủ VPN, dùng
 5. Vào **Thiết bị** để gỡ máy cũ. Quản trị viên cũng có thể đăng nhập **trang khách hàng** và vào **Tài khoản → Quản trị thiết bị** để tìm theo email, rồi gỡ riêng máy cần hỗ trợ.
 
 Khi chưa có gói, hạn mức luôn là **1**. Khi có gói, ưu tiên `v2_user.device_limit` rồi đến `v2_plan.device_limit`. Giá trị 0 hoặc cả hai để trống cho phép không giới hạn. Giảm gói giữ thứ tự máy đã liên kết, đánh dấu máy vượt giới hạn và ngừng cấp quyền VPN cho các máy đó. Đăng xuất không giải phóng chỗ. Gỡ máy sẽ thu hồi phiên ngay trên panel. Hiệu lực trên node phụ thuộc vào chu kỳ đồng bộ và cách backend xử lý kết nối đang mở.
+
+<a id="canh-bao-uuid"></a>
+## 6. Theo dõi dấu hiệu dùng chung UUID
+
+Tính năng bật mặc định trong chế độ thiết bị. Trên **trang khách hàng**, đăng nhập bằng tài khoản quản trị và mở **Tài khoản → Cảnh báo dùng chung UUID**. Nếu có cảnh báo, **Tổng quan** cũng có đường dẫn tới danh sách. Mỗi mục cho biết email, tên và mã thiết bị, số IP, thời gian cùng hoạt động, node và lần gần nhất. Chọn **Xem tài khoản** để đối chiếu máy trước khi quyết định.
+
+- Panel đối chiếu từng UUID qua ID liên kết mà node đã nhận. Hai máy đăng ký hợp lệ trên một tài khoản có hai UUID riêng. Một IP xuất hiện ở nhiều node vẫn chỉ tính một lần.
+- Cần ít nhất 2 IP cùng hoạt động trong **tối thiểu 120 giây**, mỗi IP xuất hiện qua **ít nhất 3 báo cáo khác thời điểm**. Lịch chạy mỗi phút ở bước 4 xử lý nền. Lúc cảnh báo xuất hiện phụ thuộc vào chu kỳ gửi báo cáo và lượt chạy kế tiếp. App không phải gửi thêm yêu cầu khi đăng nhập hoặc kết nối.
+- **Đang ghi nhận** cho biết có báo cáo gần đây còn đáp ứng điều kiện. Khi báo cáo mới chỉ còn một IP hoặc dữ liệu quá cũ, mục này chuyển thành **Đã ghi nhận**. Bộ nhớ đệm giữ tối đa 500 cảnh báo, một mục mỗi liên kết, trong 24 giờ kể từ lần ghi nhận cuối. Xóa cache sẽ mất lịch sử này.
+- Đây là dấu hiệu cần kiểm tra. Nhiều máy sau cùng một IP công cộng, dùng luân phiên hoặc quá ít lưu lượng có thể không tạo cảnh báo. Một điện thoại dùng đồng thời Wi-Fi và mạng di động hoặc IPv4 và IPv6 có thể tạo cảnh báo. Hệ thống **không tự khóa**, không đặt thêm giới hạn IP.
+- Khi xác nhận cần thu hồi, chọn **Gỡ thiết bị** và kiểm tra email cùng mã máy trong hộp xác nhận. UUID của liên kết đó và mọi bản sao sẽ mất quyền sau khi node đồng bộ. Việc này không gỡ các UUID khác của tài khoản. Máy hợp lệ đăng nhập lại sẽ được cấp UUID mới.
+
+### Kiểm tra khi chưa thấy dữ liệu
+
+Trang cảnh báo hiển thị lần kiểm tra, số node báo cáo và số thiết bị quan sát được. Nếu chưa có lượt kiểm tra, kiểm tra cron ở bước 4. Có thể chạy một lượt thủ công trong thư mục panel.
+
+```bash
+php artisan schedule:list
+php artisan noi:device-alerts
+```
+
+Nếu có lịch chạy nhưng chưa có dữ liệu, thử tạo lưu lượng trên một thiết bị đã mua gói. Node phải gửi IP nguồn theo đúng ID thiết bị tới `POST /api/v1/server/UniProxy/alive`. Chỉ báo cáo tổng dung lượng qua `push` sẽ không đủ. [V2bX](https://github.com/wyx2685/V2bX/blob/master/node/user.go) và [v2node](https://github.com/wyx2685/v2node/blob/master/node/user.go) có thể bỏ qua máy có ít lưu lượng. Không cần cài lại APK hay thêm bảng dữ liệu để bật cảnh báo trên bản Nối VPN đã cài giới hạn thiết bị.
+
+Đặt `APP_DEVICE_SHARING_ALERTS=false` trong `.env` rồi chạy `php artisan config:cache` nếu muốn tắt. Việc này dừng thu thập cho mục cảnh báo và ẩn kết quả, vẫn giữ giới hạn số thiết bị đăng nhập. Các mục cũ trong bộ nhớ đệm sẽ tự hết hạn.
 
 <a id="nang-cap"></a>
 ## Nâng cấp từ wyx2685/v2board

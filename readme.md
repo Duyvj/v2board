@@ -15,8 +15,15 @@ Bản fork của [wyx2685/v2board](https://github.com/wyx2685/v2board) bổ sung
 | Đăng xuất rồi đăng nhập trên cùng máy | Giữ nguyên chỗ và UUID. |
 | Gỡ máy trên web hoặc trong app | Hủy phiên của máy đó. Node thu hồi UUID khi đồng bộ. Lần liên kết tiếp theo cấp UUID mới. |
 | Đăng nhập web | Không chiếm chỗ. Có thể mua gói và gỡ máy ngay cả khi đã đủ thiết bị. |
+| Một UUID hoạt động từ nhiều IP | Cảnh báo quản trị viên nếu ít nhất 2 IP cùng xuất hiện kéo dài từ 2 phút, mỗi IP có tối thiểu 3 báo cáo. Không tự khóa. |
 
 Android gửi `X-HWID`. Backend lưu dấu băm riêng theo tài khoản, cấp UUID khi liên kết và cộng lưu lượng từng thiết bị về đúng tài khoản. Đây là giới hạn số thiết bị được liên kết. X-HWID do client khai báo nên không chứng minh tuyệt đối danh tính phần cứng.
+
+## Cảnh báo dùng chung UUID
+
+Đăng nhập trang khách hàng bằng tài khoản quản trị. Mở thông báo trên **Tổng quan** hoặc vào **Tài khoản → Cảnh báo dùng chung UUID** để tra cứu và gỡ riêng thiết bị khi cần. [Tác vụ nền](docs/CAI-DAT.md#canh-bao-uuid) đọc báo cáo sẵn có của node, không thêm lượt xác thực khi kết nối VPN. Nhiều máy dùng cùng IP có thể không bị phát hiện. Một máy dùng hai mạng cũng có thể tạo cảnh báo.
+
+![Bản thử quản trị trên Windows với một cảnh báo mô phỏng](docs/previews/web-device-alerts.png)
 
 ## Cài mới
 

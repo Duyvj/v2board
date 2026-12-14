@@ -9,6 +9,7 @@ const sessionKey = 'noi.web.session';
 let token = sessionStorage.getItem(sessionKey);
 let generation = 0;
 let timer;
+let alertMonitor;
 const menus = {
     dashboard: ['home', 'Tổng quan'],
     devices: ['devices', 'Thiết bị'],
@@ -226,6 +227,7 @@ function authPage(page, query) {
 }
 function beginSession(data, requested) {
     if (!data?.auth_data) throw new Error('Không tạo được phiên đăng nhập.');
+    toast.hidden = true;
     token = data.auth_data;
     sessionStorage.setItem(sessionKey, token);
     history.replaceState(null, '', '#/' + (Object.hasOwn(menus, requested) ? requested : 'dashboard'));
@@ -257,11 +259,11 @@ async function logout() {
     catch { endSession('Đã đăng xuất trên trình duyệt này. Máy chủ chưa xác nhận.'); return; }
     endSession('Đã đăng xuất.');
 }
-function deviceRows(devices) {
+function deviceRows(devices, admin = false) {
     if (!devices.length) return `<div class="empty"><span class="tile">${icon('phone',26)}</span><h3>Chưa có thiết bị</h3>
         <p>Đăng nhập trên ứng dụng Android để thêm thiết bị đầu tiên.</p>${download()}</div>`;
     return devices.map((d, i) => `<div class="device-row"><span class="tile">${icon('phone',22)}</span>
-        <div class="device-name"><strong>${esc(d.name || 'Thiết bị ' + d.slot)}</strong><small>Đăng nhập gần nhất · ${date(d.last_login_at, true)}</small></div>
+        <div class="device-name"><strong>${esc(d.name || 'Thiết bị ' + d.slot)}</strong><small>${admin ? '#' + d.id + ' · ' : ''}Đăng nhập gần nhất · ${date(d.last_login_at, true)}</small></div>
         <span class="status ${d.within_limit ? '' : 'muted'}">${d.within_limit ? 'Đã đăng ký' : 'Vượt giới hạn'}</span>
         <button type="button" class="remove" data-remove="${i}" aria-label="Gỡ ${esc(d.name || 'thiết bị ' + d.slot)}">${icon('remove',17)}<span>Gỡ</span></button></div>`).join('');
 }
@@ -270,12 +272,23 @@ function deviceCard(devices, all) {
         ${all ? '' : `<a class="link" href="#/devices">Quản lý ${icon('chevron',16)}</a>`}</div>
         ${deviceRows(all ? devices : devices.slice(0,3))}</section>`;
 }
+async function monitorAlerts(target, path, actions) {
+    if (typeof path !== 'string' || !/^[\w-]+$/.test(path)) return;
+    const id = generation;
+    try {
+        const {watchAlerts} = await import('./device-alerts.js');
+        if (id !== generation || !target.isConnected) return;
+        alertMonitor = watchAlerts({target, path, api, esc, date, dialog, run, actions, demo:settings.demo === '1'});
+    } catch {
+        if (id === generation) note('Không tải được mục cảnh báo thiết bị.', true);
+    }
+}
 function adminTools(target, path) {
     if (typeof path !== 'string' || !/^[\w-]+$/.test(path)) return;
     const profile = target.querySelector('.account-profile');
     profile.insertAdjacentHTML('afterend', `<section class="card admin-tools">
         <div class="row section-heading"><h2>Quản trị thiết bị</h2>
-            <a class="link" target="_blank" rel="noopener" href="/${path}">Mở V2Board ${icon('arrow',16)}</a>
+            ${settings.demo === '1' ? '' : `<a class="link" target="_blank" rel="noopener" href="/${path}">Mở V2Board ${icon('arrow',16)}</a>`}
         </div>
         <form id="lookup"><div class="field"><label for="lookup-email">Email của khách hàng</label>
             <div class="input">${icon('mail',19)}<input id="lookup-email" type="email" required maxlength="64"
@@ -286,21 +299,28 @@ function adminTools(target, path) {
     </section>`);
     const form = target.querySelector('#lookup');
     const result = target.querySelector('#lookup-result');
+    const remove = (device, account) => {
+        confirmRemoval({...device, user_id:account.id}, account.email, async () => {
+            await api(path + '/user/devices/remove', {user_id:account.id, device_id:device.id});
+            if (!form.isConnected) return;
+            dialog.close();
+            note('Đã gỡ thiết bị của ' + account.email + '.');
+            alertMonitor?.reload();
+            const current = form.email.value.trim();
+            if (current.toLowerCase() === account.email.toLowerCase()) {
+                try { await lookup(current); } catch (e) { showError(form, e.message); }
+            }
+        });
+    };
     const lookup = async email => {
         result.replaceChildren();
         const found = await api(path + '/user/devices', {email}, true);
         if (!result.isConnected || form.email.value.trim() !== email) return;
         const account = found.account;
         result.innerHTML = `<p>${esc(account.email)} · <strong>${found.data.length}/${found.device_limit ?? '∞'} thiết bị</strong></p>
-            ${found.data.length ? deviceRows(found.data) : '<p>Tài khoản chưa liên kết thiết bị.</p>'}`;
+            ${found.data.length ? deviceRows(found.data, true) : '<p>Tài khoản chưa liên kết thiết bị.</p>'}`;
         result.querySelectorAll('[data-remove]').forEach(button => button.onclick = () => {
-            const d = found.data[Number(button.dataset.remove)];
-            confirmRemoval(d, account.email, async () => {
-                await api(path + '/user/devices/remove', {user_id: account.id, device_id: d.id});
-                dialog.close();
-                note('Đã gỡ thiết bị của ' + account.email + '.');
-                await lookup(account.email);
-            });
+            remove(found.data[Number(button.dataset.remove)], account);
         });
     };
     form.email.oninput = () => result.replaceChildren();
@@ -308,10 +328,21 @@ function adminTools(target, path) {
         event.preventDefault();
         run(form.querySelector('button'), () => lookup(form.email.value.trim()));
     };
+    monitorAlerts(target, path, {
+        inspect: async device => {
+            form.email.value = device.email;
+            form.querySelector('[data-error]').hidden = true;
+            await lookup(device.email);
+            if (form.isConnected) form.scrollIntoView({block:'center'});
+        },
+        remove: device => remove(device, {id:device.user_id, email:device.email}),
+    });
 }
 function confirmRemoval(device, email, action) {
     modal('Gỡ thiết bị?', `<p>Máy <strong>${esc(device.name || 'Thiết bị ' + device.slot)}</strong> của
         ${esc(email)} sẽ bị đăng xuất. Quyền VPN của máy sẽ bị thu hồi khi máy chủ đồng bộ.</p>
+        ${device.user_id ? `<p>Mã thiết bị · #${device.id}</p>` : ''}
+        ${device.ip_count ? '<p>Các máy dùng bản sao của UUID này cũng sẽ mất quyền kết nối. Các UUID khác vẫn được giữ.</p>' : ''}
         <div class="actions"><button class="secondary" data-cancel>Giữ lại</button><button class="danger" data-confirm>Gỡ thiết bị</button></div>`);
     dialog.querySelector('[data-cancel]').onclick = () => dialog.close();
     const confirm = dialog.querySelector('[data-confirm]');
@@ -344,6 +375,7 @@ function drawAccount(target, page, user, sub, devices) {
             <div class="bar"><i style="width:${sub.device_limit ? Math.min(count/sub.device_limit*100,100) : 0}%"></i></div>
             <small>${sub.device_limit == null ? 'Không giới hạn thiết bị' : count >= limit ? 'Đã đủ số thiết bị cho phép' : 'Có thể thêm ' + (limit - count) + ' thiết bị'}</small></section>
         </div>${deviceCard(devices, false)}${installation}`;
+        monitorAlerts(target, user.admin_path);
     } else if (page === 'devices') {
         target.innerHTML = `<p class="page-lede">Đã đăng ký <strong>${count}/${limit}</strong> thiết bị. Gỡ máy cũ để dành chỗ cho máy mới.</p>
             ${deviceCard(devices, true)}${installation}`;
@@ -379,6 +411,8 @@ function drawAccount(target, page, user, sub, devices) {
     });
 }
 async function render() {
+    alertMonitor?.stop();
+    alertMonitor = null;
     const id = ++generation;
     const [hash, params] = location.hash.replace(/^#\/?/, '').split('?');
     const query = new URLSearchParams(params);

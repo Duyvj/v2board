@@ -29,6 +29,9 @@ class Kernel extends ConsoleKernel
         Cache::put(CacheKey::get('SCHEDULE_LAST_CHECK_AT', null), time());
         // traffic
         $schedule->command('traffic:update')->everyMinute()->withoutOverlapping();
+        if (config('app.device_mode') && config('app.device_sharing_alerts')) {
+            $schedule->command('noi:device-alerts')->everyMinute()->withoutOverlapping(5);
+        }
         // v2board
         $schedule->command('v2board:statistics')->dailyAt('0:10');
         // check

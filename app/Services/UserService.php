@@ -233,7 +233,7 @@ class UserService
         StatServerJob::dispatch($data, $server, $protocol, 'd');
     }
 
-    public function groupDeviceReports(array $reports, bool $traffic): array
+    public function groupDeviceReports(array $reports, bool $traffic, ?array &$onlineDevices = null): array
     {
         $byUser = [];
         // Unknown IDs must never be interpreted as account IDs. Retain late byte
@@ -245,6 +245,10 @@ class UserService
                 $value = $reports[$id] ?? null;
                 if (!is_array($value)) continue;
                 if (!$traffic) {
+                    $value = array_values(array_filter($value, 'is_string'));
+                    // Reuse this ownership check for the per-UUID monitor. Keep
+                    // traffic accounting and the legacy per-account view separate.
+                    if ($onlineDevices !== null) $onlineDevices[$id] = $value;
                     $byUser[$userId] = array_merge($byUser[$userId] ?? [], $value);
                     continue;
                 }

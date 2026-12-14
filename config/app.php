@@ -16,6 +16,7 @@ return [
     'name' => env('APP_NAME', 'Laravel'),
 
     'device_mode' => env('APP_DEVICE_MODE', true),
+    'device_sharing_alerts' => env('APP_DEVICE_SHARING_ALERTS', true),
 
     /*
     |--------------------------------------------------------------------------

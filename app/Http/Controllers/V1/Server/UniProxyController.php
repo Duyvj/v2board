@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\V1\Server;
 
 use App\Http\Controllers\Controller;
+use App\Services\DeviceSharingService;
 use App\Services\ServerService;
 use App\Services\UserService;
 use App\Utils\CacheKey;
@@ -131,6 +132,21 @@ class UniProxyController extends Controller
         if (empty($data)) {
             $data = $_POST;
         }
+        if (config('app.device_mode') && is_array($data)) {
+            $onlineDevices = config('app.device_sharing_alerts') ? [] : null;
+            $data = (new UserService())->groupDeviceReports($data, false, $onlineDevices);
+            // A new snapshot replaces this node only, including an empty report.
+            // Monitoring never participates in login or deciding VPN access.
+            if ($onlineDevices !== null) {
+                try {
+                    (new DeviceSharingService())->capture(
+                        $this->nodeType . ':' . $this->nodeInfo->id, $onlineDevices
+                    );
+                } catch (\Throwable $e) {
+                    report($e);
+                }
+            }
+        }
         if (empty($data)) {
             return response([
                 'data' => true
@@ -140,9 +156,6 @@ class UniProxyController extends Controller
             return response([
                 'error' => 'Invalid online data format'
             ], 400);
-        }
-        if (config('app.device_mode')) {
-            $data = (new UserService())->groupDeviceReports($data, false);
         }
         $updateAt = time();
 
