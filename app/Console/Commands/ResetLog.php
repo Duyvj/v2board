@@ -9,6 +9,7 @@ use App\Models\StatUser;
 use App\Utils\Helper;
 use Illuminate\Console\Command;
 use App\Models\User;
+use App\Models\UserDevice;
 use Illuminate\Support\Facades\DB;
 
 class ResetLog extends Command
@@ -45,6 +46,9 @@ class ResetLog extends Command
      */
     public function handle()
     {
+        if (config('app.device_mode')) {
+            UserDevice::whereNull('slot')->where('updated_at', '<', time() - 86400)->delete();
+        }
         StatUser::where('record_at', '<', strtotime('-2 month', time()))->delete();
         StatServer::where('record_at', '<', strtotime('-2 month', time()))->delete();
         Log::where('created_at', '<', strtotime('-1 month', time()))->delete();

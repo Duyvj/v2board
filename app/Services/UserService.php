@@ -8,6 +8,7 @@ use App\Jobs\TrafficFetchJob;
 use App\Models\Order;
 use App\Models\Plan;
 use App\Models\User;
+use App\Models\UserDevice;
 
 class UserService
 {
@@ -223,9 +224,37 @@ class UserService
 
     public function trafficFetch(array $server, string $protocol, array $data)
     {
+        if (config('app.device_mode')) {
+            $data = $this->groupDeviceReports($data, true);
+            if (!$data) return;
+        }
         TrafficFetchJob::dispatch($data, $server, $protocol);
         StatUserJob::dispatch($data, $server, $protocol, 'd');
         StatServerJob::dispatch($data, $server, $protocol, 'd');
+    }
+
+    public function groupDeviceReports(array $reports, bool $traffic): array
+    {
+        $byUser = [];
+        // Unknown IDs must never be interpreted as account IDs. Retain late byte
+        // counters after unbinding, but ignore disassociated devices for presence.
+        foreach (array_chunk(array_keys($reports), 1000) as $ids) {
+            $query = UserDevice::whereIn('id', $ids);
+            if (!$traffic) $query->whereNotNull('slot');
+            foreach ($query->pluck('user_id', 'id') as $id => $userId) {
+                $value = $reports[$id] ?? null;
+                if (!is_array($value)) continue;
+                if (!$traffic) {
+                    $byUser[$userId] = array_merge($byUser[$userId] ?? [], $value);
+                    continue;
+                }
+                if (!is_numeric($value[0] ?? null) || !is_numeric($value[1] ?? null)
+                    || $value[0] < 0 || $value[1] < 0) continue;
+                $byUser[$userId][0] = ($byUser[$userId][0] ?? 0) + (int)$value[0];
+                $byUser[$userId][1] = ($byUser[$userId][1] ?? 0) + (int)$value[1];
+            }
+        }
+        return $byUser;
     }
 
     public static function getMaxId()

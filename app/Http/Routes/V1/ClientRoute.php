@@ -1,12 +1,15 @@
 <?php
 namespace App\Http\Routes\V1;
 
+use App\Http\Middleware\RequireHwid;
 use Illuminate\Contracts\Routing\Registrar;
 
 class ClientRoute
 {
     public function map(Registrar $router)
     {
+        $router->get('app/nodes', 'V1\\Client\\AppController@nodes')
+            ->middleware([RequireHwid::class, 'client']);
         $router->group([
             'prefix' => 'client',
             'middleware' => 'client'

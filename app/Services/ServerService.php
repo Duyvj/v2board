@@ -254,6 +254,25 @@ class ServerService
 
     public function getAvailableUsers($groupId)
     {
+        if (config('app.device_mode')) {
+            // Node IDs identify individual credentials. The client and the node must
+            // agree on the same UUID even after a downgrade or a device removal.
+            $limit = 'COALESCE(v2_user.device_limit, p.device_limit, 0)';
+            return User::join('v2_user_device as dev', 'dev.user_id', '=', 'v2_user.id')
+                ->join('v2_plan as p', 'p.id', '=', 'v2_user.plan_id')
+                ->whereIn('v2_user.group_id', $groupId)
+                ->where('v2_user.banned', 0)
+                ->whereRaw('v2_user.u + v2_user.d < v2_user.transfer_enable')
+                ->where(function ($query) {
+                    $query->where('v2_user.expired_at', '>', time())->orWhereNull('v2_user.expired_at');
+                })
+                ->whereNotNull('dev.slot')
+                ->whereNotNull('dev.uuid')
+                ->whereRaw("($limit <= 0 OR dev.slot <= $limit)")
+                ->orderBy('dev.id')
+                ->get(['dev.id', 'dev.uuid', 'v2_user.speed_limit']);
+        }
+
         return User::whereIn('group_id', $groupId)
             ->whereRaw('u + d < transfer_enable')
             ->where(function ($query) {

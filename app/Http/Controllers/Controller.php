@@ -4,9 +4,10 @@ namespace App\Http\Controllers;
 
 use Illuminate\Foundation\Bus\DispatchesJobs;
 use Illuminate\Foundation\Validation\ValidatesRequests;
-use Illuminate\Routing\Controller as BaseController;
 
-class Controller extends BaseController
+// Route middleware is declared on the routes. Laravel can list them without
+// constructing controllers that need a live node or Telegram request.
+abstract class Controller
 {
     use DispatchesJobs, ValidatesRequests;
 }

@@ -15,6 +15,8 @@ return [
 
     'name' => env('APP_NAME', 'Laravel'),
 
+    'device_mode' => env('APP_DEVICE_MODE', true),
+
     /*
     |--------------------------------------------------------------------------
     | Application Environment
@@ -67,7 +69,7 @@ return [
     |
     */
 
-    'timezone' => 'Asia/Shanghai',
+    'timezone' => env('APP_TIMEZONE', 'Asia/Shanghai'),
 
     /*
     |--------------------------------------------------------------------------

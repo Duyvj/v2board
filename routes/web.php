@@ -20,6 +20,13 @@ Route::get('/', function (Request $request) {
             abort(403);
         }
     }
+    if (config('app.device_mode')) {
+        return view('noi', [
+            'brand' => config('v2board.app_name') ?: 'Nối VPN',
+            'apk' => config('v2board.android_download_url') ?: (is_file(public_path('clients/noi-vpn.apk')) ? '/clients/noi-vpn.apk' : ''),
+            'currency' => config('v2board.currency', 'VND'),
+        ]);
+    }
     $renderParams = [
         'title' => config('v2board.app_name', 'V2Board'),
         'theme' => config('v2board.frontend_theme', 'default'),
@@ -40,7 +47,7 @@ Route::get('/', function (Request $request) {
 //TODO:: 兼容
 Route::get('/' . config('v2board.secure_path', config('v2board.frontend_admin_path', hash('crc32b', config('app.key')))), function () {
     return view('admin', [
-        'title' => config('v2board.app_name', 'V2Board'),
+        'title' => config('v2board.app_name', config('app.device_mode') ? 'Nối VPN' : 'V2Board'),
         'theme_sidebar' => config('v2board.frontend_theme_sidebar', 'light'),
         'theme_header' => config('v2board.frontend_theme_header', 'dark'),
         'theme_color' => config('v2board.frontend_theme_color', 'default'),

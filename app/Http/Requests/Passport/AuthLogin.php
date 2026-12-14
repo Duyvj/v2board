@@ -14,8 +14,8 @@ class AuthLogin extends FormRequest
     public function rules()
     {
         return [
-            'email' => 'required|email:strict',
-            'password' => 'required|min:8'
+            'email' => 'required|string|email:strict',
+            'password' => 'required|string|min:8'
         ];
     }
 

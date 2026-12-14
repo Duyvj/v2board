@@ -104,8 +104,12 @@ class Helper
         if (empty($path)) {
             $path = '/api/v1/client/subscribe';
         } 
-        $subscribeUrls = explode(',', config('v2board.subscribe_url'));
+        $subscribeUrls = explode(',', (string)config('v2board.subscribe_url'));
         $subscribeUrl = $subscribeUrls[rand(0, count($subscribeUrls) - 1)];
+        if (config('app.device_mode')) {
+            // The app authorizes the request with headers. Never put its JWT in a URL.
+            return $subscribeUrl ? $subscribeUrl . $path : url($path);
+        }
         switch ($submethod) {
             case 0:
                 $path = "{$path}?token={$token}";

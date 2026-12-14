@@ -859,3 +859,19 @@ CHANGE `action_value` `action_value` text NULL AFTER `action`;
 
 ALTER TABLE `v2_server_v2node`
 ADD `trusted_x_forwarded_for` varchar(255) COLLATE 'utf8mb4_general_ci' NULL COMMENT '信任的x-forwarded-for头部' AFTER `network_settings`;
+
+CREATE TABLE IF NOT EXISTS `v2_user_device` (
+    `id` int(11) NOT NULL AUTO_INCREMENT,
+    `user_id` int(11) NOT NULL,
+    `slot` int(11) DEFAULT NULL,
+    `name` varchar(96) CHARACTER SET utf8mb4 DEFAULT NULL,
+    `hwid_hash` char(64) CHARACTER SET ascii COLLATE ascii_bin DEFAULT NULL,
+    `uuid` char(36) CHARACTER SET ascii COLLATE ascii_bin DEFAULT NULL,
+    `created_at` int(11) NOT NULL,
+    `updated_at` int(11) NOT NULL,
+    PRIMARY KEY (`id`),
+    UNIQUE KEY `user_hwid` (`user_id`, `hwid_hash`),
+    UNIQUE KEY `user_slot` (`user_id`, `slot`),
+    UNIQUE KEY `device_uuid` (`uuid`),
+    CONSTRAINT `device_account` FOREIGN KEY (`user_id`) REFERENCES `v2_user` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB AUTO_INCREMENT=1000000000 DEFAULT CHARSET=utf8;

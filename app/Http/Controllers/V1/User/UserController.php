@@ -13,6 +13,7 @@ use App\Models\Plan;
 use App\Models\Ticket;
 use App\Models\User;
 use App\Services\AuthService;
+use App\Services\DeviceService;
 use App\Services\OrderService;
 use App\Services\UserService;
 use App\Utils\CacheKey;
@@ -23,6 +24,12 @@ use Illuminate\Support\Facades\DB;
 
 class UserController extends Controller
 {
+    public function logout(Request $request)
+    {
+        $auth = new AuthService(User::findOrFail($request->user['id']));
+        return response()->json(['data' => $auth->removeSession($request->attributes->get('session_id'))]);
+    }
+
     public function getActiveSession(Request $request)
     {
         $user = User::find($request->user['id']);
@@ -289,6 +296,13 @@ class UserController extends Controller
             abort(500, __('The user does not exist'));
         }
         $user['avatar_url'] = 'https://cravatar.cn/avatar/' . md5($user->email) . '?s=64&d=identicon';
+        if (config('app.device_mode')) {
+            $this->applyDeviceDetails($request, $user);
+            if ($request->user['is_admin'] && !$request->attributes->has('app_device')) {
+                $user['admin_path'] = config('v2board.secure_path',
+                    config('v2board.frontend_admin_path', hash('crc32b', config('app.key'))));
+            }
+        }
         return response([
             'data' => $user
         ]);
@@ -349,9 +363,23 @@ class UserController extends Controller
         $userService = new UserService();
         $user['reset_day'] = $userService->getResetDay($user);
         $user['allow_new_period'] = config('v2board.allow_new_period', 0);
+        if (config('app.device_mode')) {
+            $this->applyDeviceDetails($request, $user);
+            unset($user['token']);
+            if (!$user['can_connect']) $user['subscribe_url'] = null;
+        }
         return response([
             'data' => $user
         ]);
+    }
+
+    private function applyDeviceDetails(Request $request, User $profile): void
+    {
+        $service = $request->attributes->get('app_device')
+            ?? new DeviceService(User::findOrFail($request->user['id']));
+        foreach ($service->details() as $key => $value) {
+            $profile[$key] = $value;
+        }
     }
 
     public function unbindTelegram(Request $request)
@@ -374,9 +402,7 @@ class UserController extends Controller
         if (!$user) {
             abort(500, __('The user does not exist'));
         }
-        $user->uuid = Helper::guid(true);
-        $user->token = Helper::guid();
-        if (!$user->save()) {
+        if (!(new AuthService($user))->resetSecurity()) {
             abort(500, __('Reset failed'));
         }
         return response([

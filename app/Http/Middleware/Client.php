@@ -4,6 +4,8 @@ namespace App\Http\Middleware;
 
 use Closure;
 use App\Models\User;
+use App\Services\AuthService;
+use App\Services\DeviceService;
 use App\Utils\Helper;
 use Illuminate\Support\Facades\Cache;
 
@@ -18,6 +20,16 @@ class Client
      */
     public function handle($request, Closure $next)
     {
+        if (config('app.device_mode')) {
+            if (!$request->hasHeader('Authorization') || !AuthService::authenticate($request)) {
+                DeviceService::fail(401, 'DEVICE_LOGIN_REQUIRED', 'Vui lòng đăng nhập lại trên ứng dụng.');
+            }
+            if (!$request->is('api/v1/client/app/getVersion')) {
+                $request->merge(['user' => DeviceService::vpnUser($request)]);
+            }
+            return $next($request)->header('Cache-Control', 'private, no-store');
+        }
+
         $token = $request->input('token');
         if (empty($token)) {
             abort(403, 'token is null');

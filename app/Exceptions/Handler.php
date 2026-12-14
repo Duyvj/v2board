@@ -4,9 +4,8 @@ namespace App\Exceptions;
 
 use Illuminate\Foundation\Exceptions\Handler as ExceptionHandler;
 use Illuminate\Support\Arr;
-use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Throwable;
-use Facade\Ignition\Exceptions\ViewException;
+use Illuminate\View\ViewException;
 
 class Handler extends ExceptionHandler
 {
@@ -27,6 +26,9 @@ class Handler extends ExceptionHandler
     protected $dontFlash = [
         'password',
         'password_confirmation',
+        'old_password',
+        'new_password',
+        'auth_data',
     ];
 
     /**
@@ -54,7 +56,9 @@ class Handler extends ExceptionHandler
     public function render($request, Throwable $exception)
     {
         if ($exception instanceof ViewException) {
-            abort(500, "主题渲染失败。如更新主题，参数可能发生变化请重新配置主题后再试。");
+            if (!$request->expectsJson() && !config('app.debug')) {
+                return response('Không hiển thị được giao diện. Vui lòng kiểm tra cấu hình trang web.', 500);
+            }
         }
         return parent::render($request, $exception);
     }

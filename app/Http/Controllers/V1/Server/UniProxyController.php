@@ -94,6 +94,8 @@ class UniProxyController extends Controller
     // 后端获取在线数据
     public function alivelist(Request $request)
     {
+        // Device slots are enforced on login, independently of networks/IP changes.
+        if (config('app.device_mode')) return response()->json(['alive' => (object)[]]);
         $alive = Cache::remember('ALIVE_LIST', 60, function () {
             $userService = new UserService();
             $users = $userService->getDeviceLimitedUsers();
@@ -138,6 +140,9 @@ class UniProxyController extends Controller
             return response([
                 'error' => 'Invalid online data format'
             ], 400);
+        }
+        if (config('app.device_mode')) {
+            $data = (new UserService())->groupDeviceReports($data, false);
         }
         $updateAt = time();
 

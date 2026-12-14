@@ -11,6 +11,7 @@ use App\Models\InviteCode;
 use App\Models\Plan;
 use App\Models\User;
 use App\Services\AuthService;
+use App\Services\DeviceService;
 use App\Utils\CacheKey;
 use App\Utils\Dict;
 use App\Utils\Helper;
@@ -20,8 +21,22 @@ use ReCaptcha\ReCaptcha;
 
 class AuthController extends Controller
 {
+    private function loginResponse(Request $request, User $user)
+    {
+        $data = (new AuthService($user))->generateAuthData($request);
+        $response = ['data' => $data];
+        if (isset($data['message'])) {
+            $response['code'] = $data['plan_status'];
+            $response['message'] = $data['message'];
+        }
+        return response()->json($response)->header('Cache-Control', 'private, no-store');
+    }
+
     public function register(AuthRegister $request)
     {
+        if (config('app.device_mode') && $request->hasHeader('X-HWID')) {
+            DeviceService::hwid($request);
+        }
         if ((int)config('v2board.register_limit_by_ip_enable', 0)) {
             $registerCountByIP = Cache::get(CacheKey::get('REGISTER_IP_RATE_LIMIT', $request->ip())) ?? 0;
             if ((int)$registerCountByIP >= (int)config('v2board.register_limit_count', 3)) {
@@ -118,9 +133,6 @@ class AuthController extends Controller
             Cache::forget(CacheKey::get('EMAIL_VERIFY_CODE', $cacheKeyEmail));
         }
 
-        $user->last_login_at = time();
-        $user->save();
-
         if ((int)config('v2board.register_limit_by_ip_enable', 0)) {
             Cache::put(
                 CacheKey::get('REGISTER_IP_RATE_LIMIT', $request->ip()),
@@ -129,11 +141,7 @@ class AuthController extends Controller
             );
         }
 
-        $authService = new AuthService($user);
-
-        return response()->json([
-            'data' => $authService->generateAuthData($request)
-        ]);
+        return $this->loginResponse($request, $user);
     }
 
     public function login(AuthLogin $request)
@@ -160,7 +168,7 @@ class AuthController extends Controller
             $password,
             $user->password)
         ) {
-            if ((int)config('v2board.password_limit_enable')) {
+            if ((int)config('v2board.password_limit_enable', 1)) {
                 Cache::put(
                     CacheKey::get('PASSWORD_ERROR_LIMIT', $email),
                     (int)$passwordErrorCount + 1,
@@ -174,10 +182,7 @@ class AuthController extends Controller
             abort(500, __('Your account has been suspended'));
         }
 
-        $authService = new AuthService($user);
-        return response([
-            'data' => $authService->generateAuthData($request)
-        ]);
+        return $this->loginResponse($request, $user);
     }
 
     public function token2Login(Request $request)
@@ -193,8 +198,10 @@ class AuthController extends Controller
         }
 
         if ($request->input('verify')) {
-            $key =  CacheKey::get('TEMP_TOKEN', $request->input('verify'));
-            $userId = Cache::get($key);
+            $request->validate(['verify' => 'required|string|max:128']);
+            $key = CacheKey::get('TEMP_TOKEN', $request->input('verify'));
+            $userId = Cache::lock('redeem:' . hash('sha256', $key), 10)
+                ->get(fn() => Cache::pull($key));
             if (!$userId) {
                 abort(500, __('Token error'));
             }
@@ -205,20 +212,13 @@ class AuthController extends Controller
             if ($user->banned) {
                 abort(500, __('Your account has been suspended'));
             }
-            Cache::forget($key);
-            $authService = new AuthService($user);
-            return response([
-                'data' => $authService->generateAuthData($request)
-            ]);
+            return $this->loginResponse($request, $user);
         }
     }
 
     public function getQuickLoginUrl(Request $request)
     {
-        $authorization = $request->input('auth_data') ?? $request->header('authorization');
-        if (!$authorization) abort(403, '未登录或登陆已过期');
-
-        $user = AuthService::decryptAuthData($authorization);
+        $user = AuthService::authenticate($request);
         if (!$user) abort(403, '未登录或登陆已过期');
 
         $code = Helper::guid();

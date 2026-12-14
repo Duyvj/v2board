@@ -1,0 +1,67 @@
+NỐI VPN  /  THỬ TRÊN WINDOWS 64-BIT
+
+Gói Noi-VPN-Windows.zip dành cho việc thử trước khi có tên miền. Máy tính
+chạy panel Laravel và SQLite ở 127.0.0.1. Bản này không gửi email, thu tiền
+hoặc cung cấp node VPN đi Internet. Không dùng tài khoản hoặc mật khẩu thật.
+
+1. Giải nén toàn bộ ZIP, ví dụ vào C:\NoiVPN. Mở Chay-Noi-VPN.cmd.
+   Để cửa sổ này chạy. Vào http://127.0.0.1:18086 trên máy tính.
+   Gói ZIP đã có PHP và thư viện cần thiết. Nếu Windows báo thiếu VCRUNTIME,
+   cài Microsoft Visual C++ Redistributable x64 từ Microsoft rồi chạy lại.
+   https://aka.ms/vs/17/release/vc_redist.x64.exe
+
+2. Chọn một tài khoản mẫu. Mật khẩu chung là NoiVPN-2026
+   moi@example.org     Chưa mua gói, giới hạn 1 máy.
+   day@example.org     Đã đủ 1 máy. Trên web, vào Thiết bị và gỡ máy mẫu.
+   thu@example.org     Đã có gói Đồng hành, giới hạn 3 máy.
+   Bạn cũng có thể đăng ký bằng email thử và chọn một gói 0 ₫ trên web.
+
+3. Cài APK trên Android 8.0 trở lên. Có thể chép tệp
+   panel\public\clients\noi-vpn.apk sang điện thoại qua USB.
+   APK thử dùng chứng chỉ phát triển, đã tắt chế độ gỡ lỗi trong ứng dụng.
+
+   Dùng giả lập Android Studio
+   Nhập http://10.0.2.2:18086 trong ô địa chỉ web của app.
+
+   Dùng điện thoại Android thật qua USB
+   Dùng Android SDK Platform-Tools chính thức trên PC.
+   https://developer.android.com/tools/releases/platform-tools
+   Bật gỡ lỗi USB, kết nối cáp và chỉ chấp thuận PC bạn tin cậy.
+   Chạy hai lệnh trong PowerShell tại thư mục platform-tools
+
+      .\adb.exe devices
+      .\adb.exe reverse tcp:18086 tcp:18086
+
+   Khi chỉ có một máy ở trạng thái device, mở app và nhập
+   http://127.0.0.1:18086 rồi đăng nhập. Giữ cáp trong lúc thử.
+   Không dùng IP mạng LAN hoặc địa chỉ trên Internet qua HTTP.
+
+4. Thử các tình huống
+   • day@example.org bị chặn ở màn hình đăng nhập. Gỡ máy mẫu trên web
+     rồi đăng nhập lại trên app. Web không chiếm chỗ thiết bị.
+   • moi@example.org đăng nhập được và báo “Tài khoản chưa mua gói.”
+     Trên web, vào Gói cước → Đồng hành → Tạo đơn hàng → Kích hoạt gói.
+     Trở lại ứng dụng và chạm nút làm mới để xem số máy tăng lên 3.
+   • “Chưa có máy chủ” là trạng thái dự kiến của bản thử cục bộ. Để nối
+     Internet qua VPN, cần panel HTTPS và một node VPN đã cấu hình.
+   • Đăng xuất vẫn giữ thiết bị. Để đổi máy, chọn Thiết bị → Gỡ.
+     Gỡ máy rồi đăng nhập lại sẽ cấp UUID khác.
+
+5. Kết thúc
+   Nhấn Ctrl+C ở cửa sổ chạy panel. Nếu đã chuyển tiếp cổng qua USB, chạy
+      .\adb.exe reverse --remove tcp:18086
+   Tắt gỡ lỗi USB khi không còn cần. Để thử lại từ đầu, giải nén một bản
+   ZIP mới sang thư mục trống khác. Dữ liệu thử ở panel\storage\noi-demo.
+   Không đưa thư mục đã chạy thử lên VPS hoặc GitHub.
+
+Cài panel thật theo hướng dẫn tại
+https://github.com/Duyvj/v2board/blob/master/docs/CAI-DAT.md
+
+Nếu chỉ có source Git, tệp CMD dành cho cấu trúc ZIP đã đóng gói.
+Trên một bản sao chỉ dành cho thử, có vendor từ Composer, PHP 8.2+ và
+các phần mở rộng trong tools/demo/php.ini, chưa có .env hay config/v2board.php,
+có thể chạy từ thư mục gốc bằng PowerShell
+
+   $env:NOI_DEMO = 'local-only'
+   php tools/demo/start.php
+   php -S 127.0.0.1:18086 -t public tools/demo/router.php

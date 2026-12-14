@@ -12,6 +12,7 @@ class UserRoute
             'middleware' => 'user'
         ], function ($router) {
             // User
+            $router->post('/logout', 'V1\\User\\UserController@logout');
             $router->get ('/unbindTelegram', 'V1\\User\\UserController@unbindTelegram');
             $router->get ('/resetSecurity', 'V1\\User\\UserController@resetSecurity');
             $router->get ('/info', 'V1\\User\\UserController@info');
@@ -26,6 +27,8 @@ class UserRoute
             $router->post('/getQuickLoginUrl', 'V1\\User\\UserController@getQuickLoginUrl');
             $router->get ('/getActiveSession', 'V1\\User\\UserController@getActiveSession');
             $router->post('/removeActiveSession', 'V1\\User\\UserController@removeActiveSession');
+            $router->get('/devices', 'V1\\User\\DeviceController@index');
+            $router->post('/devices/remove', 'V1\\User\\DeviceController@remove');
             // Order
             $router->post('/order/save', 'V1\\User\\OrderController@save');
             $router->post('/order/checkout', 'V1\\User\\OrderController@checkout');

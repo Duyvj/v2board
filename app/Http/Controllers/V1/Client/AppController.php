@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\V1\Client;
 
 use App\Http\Controllers\Controller;
+use App\Protocols\Singbox\Singbox;
 use App\Services\ServerService;
 use App\Services\UserService;
 use Illuminate\Http\Request;
@@ -11,6 +12,24 @@ use Symfony\Component\Yaml\Yaml;
 
 class AppController extends Controller
 {
+    public function nodes(Request $request)
+    {
+        $user = $request->user;
+        $servers = (new ServerService())->getAvailableServers($user);
+        $nodes = [];
+        foreach ($servers as $server) {
+            $outbound = (new Singbox($user, [$server]))->appOutbound();
+            if (!$outbound) continue;
+            $nodes[] = [
+                'id' => $server['type'] . '-' . $server['id'],
+                'name' => $server['name'],
+                'online' => (bool)$server['is_online'],
+                'outbound' => $outbound,
+            ];
+        }
+        return response()->json(['data' => $nodes]);
+    }
+
     public function getConfig(Request $request)
     {
         $servers = [];

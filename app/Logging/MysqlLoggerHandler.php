@@ -1,37 +1,47 @@
 <?php
 namespace App\Logging;
 
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Monolog\Handler\AbstractProcessingHandler;
-use Monolog\Logger;
+use Monolog\LogRecord;
+use Monolog\Level;
 use App\Models\Log as LogModel;
 
 class MysqlLoggerHandler extends AbstractProcessingHandler
 {
-    public function __construct($level = Logger::DEBUG, bool $bubble = true)
+    public function __construct($level = Level::Debug, bool $bubble = true)
     {
         parent::__construct($level, $bubble);
     }
 
-    protected function write(array $record): void
+    protected function write(LogRecord $entry): void
     {
-        try{
-            if(isset($record['context']['exception']) && is_object($record['context']['exception'])){
-                $record['context']['exception'] = (array)$record['context']['exception'];
+        try {
+            $record = $entry->toArray();
+            $exception = $record['context']['exception'] ?? null;
+            if ($exception instanceof \Throwable) {
+                $record['context']['exception'] = [
+                    'type' => get_class($exception),
+                    'file' => $exception->getFile(),
+                    'line' => $exception->getLine(),
+                ];
             }
-            $record['request_data'] = request()->all() ??[];
+            // Settings, payment providers and VPN nodes all have different
+            // secret fields. Only record numeric IDs needed for audit trails.
+            $record['request_data'] = array_filter(request()->only([
+                'id', 'user_id', 'node_id', 'plan_id', 'device_id',
+            ]), static fn($value) => is_int($value) || (is_string($value) && ctype_digit($value)));
             $log = [
                 'title' => $record['message'],
                 'level' => $record['level_name'],
                 'host' => $record['request_host'] ?? request()->getSchemeAndHttpHost(),
-                'uri' => $record['request_uri'] ?? request()->getRequestUri(),
+                'uri' => request()->getPathInfo(),
                 'method' => $record['request_method'] ?? request()->getMethod(),
                 'ip' => request()->getClientIp(),
                 'data' => json_encode($record['request_data']) ,
                 'context' => isset($record['context']) ? json_encode($record['context']) : '',
-                'created_at' => strtotime($record['datetime']),
-                'updated_at' => strtotime($record['datetime']),
+                'created_at' => $entry->datetime->getTimestamp(),
+                'updated_at' => $entry->datetime->getTimestamp(),
             ];
 
             LogModel::insert(

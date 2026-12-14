@@ -15,9 +15,9 @@ class UserUpdate extends FormRequest
     {
         return [
             'email' => 'required|email:strict',
-            'password' => 'nullable|min:8',
+            'password' => 'nullable|string|min:8',
             'transfer_enable' => 'numeric',
-            'device_limit' => 'nullable|integer',
+            'device_limit' => 'nullable|integer|min:0',
             'expired_at' => 'nullable|integer',
             'banned' => 'required|in:0,1',
             'plan_id' => 'nullable|integer',

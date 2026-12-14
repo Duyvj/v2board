@@ -28,9 +28,9 @@ class ThemeService
             $data[$config['field_name']] = isset($config['default_value']) ? $config['default_value'] : '';
         }
 
-        $data = var_export($data, 1);
+        $export = var_export($data, true);
         try {
-            if (!File::put(base_path() . "/config/theme/{$this->theme}.php", "<?php\n return $data ;")) {
+            if (!File::put(base_path() . "/config/theme/{$this->theme}.php", "<?php\n return $export ;")) {
                 abort(500, "{$this->theme}初始化失败");
             }
         } catch (\Exception $e) {
@@ -38,10 +38,9 @@ class ThemeService
         }
 
         try {
+            // config:cache creates a fresh application and does not mutate this request.
+            config(["theme.{$this->theme}" => $data]);
             Artisan::call('config:cache');
-            while (true) {
-                if (config("theme.{$this->theme}")) break;
-            }
         } catch (\Exception $e) {
             abort(500, "{$this->theme}初始化失败");
         }

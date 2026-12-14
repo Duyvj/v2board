@@ -15,6 +15,7 @@ use App\Models\Plan;
 use App\Models\TicketMessage;
 use App\Models\User;
 use App\Services\AuthService;
+use App\Services\DeviceService;
 use App\Utils\Helper;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -22,14 +23,34 @@ use Illuminate\Support\Facades\Cache;
 
 class UserController extends Controller
 {
+    public function devices(Request $request)
+    {
+        abort_unless(config('app.device_mode'), 404);
+        $request->validate(['email' => 'required|string|email|max:64']);
+        $email = $request->input('email');
+        $user = User::where('email', $email)->first();
+        if (!$user || strcasecmp($user->email, $email) !== 0) {
+            DeviceService::fail(404, 'ACCOUNT_NOT_FOUND', 'Không tìm thấy tài khoản với email này.');
+        }
+        $result = (new DeviceService($user))->listing();
+        return response()->json($result + ['account' => $user->only(['id', 'email'])])
+            ->header('Cache-Control', 'private, no-store');
+    }
+
+    public function removeDevice(Request $request)
+    {
+        abort_unless(config('app.device_mode'), 404);
+        $request->validate(['user_id' => 'required|integer|min:1', 'device_id' => 'required|integer|min:1']);
+        DeviceService::remove((int)$request->input('user_id'), (int)$request->input('device_id'));
+        return response()->json(['data' => true]);
+    }
+
     public function resetSecret(Request $request)
     {
         $user = User::find($request->input('id'));
         if (!$user) abort(500, '用户不存在');
-        $user->token = Helper::guid();
-        $user->uuid = Helper::guid(true);
         return response([
-            'data' => $user->save()
+            'data' => (new AuthService($user))->resetSecurity()
         ]);
     }
 
@@ -144,7 +165,7 @@ class UserController extends Controller
                 abort(500, '订阅计划不存在');
             }
             $params['group_id'] = $plan->group_id;
-        } else {
+        } elseif (array_key_exists('plan_id', $params)) {
             $params['group_id'] = null;
         }
         if ($request->input('invite_user_email')) {
@@ -152,17 +173,15 @@ class UserController extends Controller
             if ($inviteUser) {
                 $params['invite_user_id'] = $inviteUser->id;
             }
-        } else {
+        } elseif ($request->has('invite_user_email')) {
             $params['invite_user_id'] = null;
-        }
-
-        if (isset($params['banned']) && (int)$params['banned'] === 1) {
-            $authService = new AuthService($user);
-            $authService->removeAllSession();
         }
 
         try {
             $user->update($params);
+            if (isset($params['password']) || (int)($params['banned'] ?? 0) === 1) {
+                (new AuthService($user))->removeAllSession();
+            }
         } catch (\Exception $e) {
             abort(500, '保存失败');
         }
@@ -176,14 +195,7 @@ class UserController extends Controller
         $userModel = User::orderBy('id', 'asc');
         $this->filter($request, $userModel);
         $res = $userModel->get();
-        $plan = Plan::get();
-        for ($i = 0; $i < count($res); $i++) {
-            for ($k = 0; $k < count($plan); $k++) {
-                if ($plan[$k]['id'] == $res[$i]['plan_id']) {
-                    $res[$i]['plan_name'] = $plan[$k]['name'];
-                }
-            }
-        }
+        $plans = Plan::get()->keyBy('id');
 
         $data = "邮箱,余额,推广佣金,总流量,设备数限制,剩余流量,套餐到期时间,订阅计划,订阅地址\r\n";
         foreach($res as $user) {
@@ -191,9 +203,11 @@ class UserController extends Controller
             $balance = $user['balance'] / 100;
             $commissionBalance = $user['commission_balance'] / 100;
             $transferEnable = $user['transfer_enable'] ? $user['transfer_enable'] / 1073741824 : 0;
-            $deviceLimit = $user['devce_limit'] ? $user['devce_limit'] : NULL;
+            $plan = $plans->get($user->plan_id);
+            $deviceLimit = config('app.device_mode') && !$plan
+                ? 1 : ($user->device_limit ?? $plan->device_limit ?? null);
             $notUseFlow = (($user['transfer_enable'] - ($user['u'] + $user['d'])) / 1073741824) ?? 0;
-            $planName = $user['plan_name'] ?? '无订阅';
+            $planName = $plan->name ?? '无订阅';
             $subscribeUrl =  Helper::getSubscribeUrl($user['token']);
             $data .= "{$user['email']},{$balance},{$commissionBalance},{$transferEnable}, {$deviceLimit}, {$notUseFlow},{$expireDate},{$planName},{$subscribeUrl}\r\n";
 

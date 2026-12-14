@@ -106,6 +106,8 @@ class AdminRoute
             $router->post('/order/detail', 'V1\\Admin\\OrderController@detail');
             // User
             $router->get ('/user/fetch', 'V1\\Admin\\UserController@fetch');
+            $router->post('/user/devices', 'V1\\Admin\\UserController@devices');
+            $router->post('/user/devices/remove', 'V1\\Admin\\UserController@removeDevice');
             $router->post('/user/update', 'V1\\Admin\\UserController@update');
             $router->get ('/user/getUserInfoById', 'V1\\Admin\\UserController@getUserInfoById');
             $router->post('/user/generate', 'V1\\Admin\\UserController@generate');
