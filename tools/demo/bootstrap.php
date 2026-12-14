@@ -50,8 +50,13 @@ config([
     'app.timezone' => 'Asia/Ho_Chi_Minh', 'app.device_mode' => true,
     'noi_demo' => true, 'app.device_sharing_alerts' => true,
     'v2board' => [
-        'app_name' => 'Nối VPN', 'currency' => 'VND', 'currency_symbol' => '₫',
+        'app_name' => 'V2Board', 'currency' => 'VND', 'currency_symbol' => '₫',
         'try_out_plan_id' => 0, 'email_verify' => 0, 'surplus_enable' => 0,
         'recaptcha_enable' => 0, 'stop_register' => 0,
     ],
 ]);
+// Read the stock defaults without writing config files in the application.
+$theme = json_decode(file_get_contents(public_path('theme/default/config.json')), true);
+foreach ($theme['configs'] as $field) {
+    config(['theme.default.' . $field['field_name'] => $field['default_value'] ?? '']);
+}

@@ -6,12 +6,16 @@ Kho này cung cấp web và API. Ứng dụng Android và APK được quản l�
 
 ## Bật nút tải ứng dụng
 
-Mặc định trang web ẩn nút tải. Khi muốn cung cấp APK cho người truy cập web, chọn một trong hai cách sau.
+Nút **Tải app Android** nằm trong mục **Thiết bị** của giao diện mặc định V2Board. Nút này ẩn khi chưa có bản cài. Khi muốn cung cấp APK cho người truy cập web, chọn một trong hai cách sau.
 
 1. Trong quản trị V2Board, đặt `android_download_url` thành địa chỉ HTTPS trực tiếp của tệp APK. URL phải dùng được trên điện thoại và không yêu cầu quyền vào kho mã nguồn.
 2. Tạo thư mục `public/clients` và chép bản APK bạn muốn phát hành vào `public/clients/noi-vpn.apk`. Cấp quyền đọc tệp cho Nginx. Để trống `android_download_url` để web tự nhận tệp này. Git bỏ qua APK khi cập nhật.
 
 Nếu muốn thử trong nhóm riêng, chuyển APK trực tiếp cho người thử và giữ cả hai mục trống. Chỉ dùng bản đã ký với khóa phát hành của bạn khi phân phối chính thức.
+
+## Liên kết từ ứng dụng
+
+Giao diện `default` xử lý các liên kết của APK hiện tại. `#/plans` mở trang mua gói `#/plan`, kể cả khi app gửi liên kết đăng nhập một lần. `#/forgot` mở `#/forgetpassword`. Nút quản lý máy mở `#/devices`. Nếu chưa đăng nhập, web đưa người dùng về đúng mục này sau khi đăng nhập. Đăng ký dùng trang `#/register` của V2Board.
 
 ## X-HWID và UUID
 

@@ -94,7 +94,7 @@ class ConfigController extends Controller
                 'logo' => config('v2board.logo'),
                 'force_https' => (int)config('v2board.force_https', 0),
                 'stop_register' => (int)config('v2board.stop_register', 0),
-                'app_name' => config('v2board.app_name', config('app.device_mode') ? 'Nối VPN' : 'V2Board'),
+                'app_name' => config('v2board.app_name', 'V2Board'),
                 'app_description' => config('v2board.app_description', 'V2Board is best!'),
                 'app_url' => config('v2board.app_url'),
                 'subscribe_url' => config('v2board.subscribe_url'),

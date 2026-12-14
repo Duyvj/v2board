@@ -1,10 +1,10 @@
-# Nối VPN · V2Board với giới hạn thiết bị
+# V2Board · Giới hạn thiết bị cho ứng dụng VPN
 
-Bản fork của [wyx2685/v2board](https://github.com/wyx2685/v2board) bổ sung trang khách hàng tiếng Việt, API đăng nhập theo thiết bị và đồng bộ UUID riêng cho từng máy. Bảng quản trị V2Board gốc và chế độ tương thích vẫn được giữ lại. Ứng dụng Android được phát triển và phát hành riêng.
+Bản fork của [wyx2685/v2board](https://github.com/wyx2685/v2board) dùng giao diện khách hàng mặc định và trang quản trị gốc của V2Board. Trong chế độ thiết bị, menu **Thiết bị** cho phép xem và gỡ máy. Mỗi máy có UUID riêng. Ứng dụng Android được phát triển và phát hành riêng.
 
 **[Hướng dẫn cài trên VPS](docs/CAI-DAT.md)** · **[API thiết bị](docs/ANDROID.md)** · [Thử trên Windows](tools/demo/DOC-TRUOC.txt)
 
-![Trang đăng nhập Nối VPN](docs/previews/web-login.png)
+![Trang đăng nhập V2Board](docs/previews/web-login.png)
 
 ## Quy tắc thiết bị
 
@@ -21,7 +21,7 @@ Android gửi `X-HWID`. Backend lưu dấu băm riêng theo tài khoản, cấp 
 
 ## Cảnh báo dùng chung UUID
 
-Đăng nhập trang khách hàng bằng tài khoản quản trị. Mở thông báo trên **Tổng quan** hoặc vào **Tài khoản → Cảnh báo dùng chung UUID** để tra cứu và gỡ riêng thiết bị khi cần. [Tác vụ nền](docs/CAI-DAT.md#canh-bao-uuid) đọc báo cáo sẵn có của node, không thêm lượt xác thực khi kết nối VPN. Nhiều máy dùng cùng IP có thể không bị phát hiện. Một máy dùng hai mạng cũng có thể tạo cảnh báo.
+Đăng nhập trang khách hàng bằng tài khoản quản trị. Mở thông báo trên **Trang Chủ** hoặc vào **Thiết bị → Cảnh báo dùng chung UUID** để tra cứu và gỡ riêng thiết bị khi cần. [Tác vụ nền](docs/CAI-DAT.md#canh-bao-uuid) đọc báo cáo sẵn có của node, không thêm lượt xác thực khi kết nối VPN. Nhiều máy dùng cùng IP có thể không bị phát hiện. Một máy dùng hai mạng cũng có thể tạo cảnh báo.
 
 ![Bản thử quản trị trên Windows với một cảnh báo mô phỏng](docs/previews/web-device-alerts.png)
 
@@ -43,4 +43,4 @@ Lưu URL quản trị và mật khẩu tạm thời hiện trên terminal. Đặ
 
 ## Nguồn và giấy phép
 
-Panel dựa trên [bản gốc tại commit 0b6b9ad](https://github.com/wyx2685/v2board/tree/0b6b9ad842ecee247ae102bb72c1d74d5dd103ff) và giữ [giấy phép của V2Board](LICENSE). Phông chữ [Be Vietnam Pro](public/noi/fonts/OFL.txt) và thư viện [QR Code Generator](public/noi/vendor/qrcode.js) được phục vụ tại chỗ.
+Panel dựa trên [bản gốc tại commit 0b6b9ad](https://github.com/wyx2685/v2board/tree/0b6b9ad842ecee247ae102bb72c1d74d5dd103ff) và giữ [giấy phép của V2Board](LICENSE).

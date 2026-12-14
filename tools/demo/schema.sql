@@ -39,7 +39,16 @@ CREATE TABLE v2_payment (
     handling_fee_percent INTEGER, enable INTEGER, sort INTEGER
 );
 CREATE TABLE v2_coupon (id INTEGER PRIMARY KEY, code TEXT);
-CREATE TABLE v2_invite_code (id INTEGER PRIMARY KEY, code TEXT, status INTEGER, user_id INTEGER);
+CREATE TABLE v2_invite_code (id INTEGER PRIMARY KEY, code TEXT, status INTEGER DEFAULT 0, user_id INTEGER,
+    pv INTEGER DEFAULT 0, created_at INTEGER, updated_at INTEGER);
+CREATE TABLE v2_notice (id INTEGER PRIMARY KEY, show INTEGER, title TEXT, content TEXT, tags TEXT, created_at INTEGER);
+CREATE TABLE v2_ticket (id INTEGER PRIMARY KEY, user_id INTEGER, status INTEGER, created_at INTEGER);
+CREATE TABLE v2_knowledge (id INTEGER PRIMARY KEY, category TEXT, title TEXT, body TEXT, language TEXT,
+    show INTEGER, sort INTEGER, updated_at INTEGER);
+CREATE TABLE v2_commission_log (id INTEGER PRIMARY KEY, invite_user_id INTEGER, get_amount INTEGER,
+    trade_no TEXT, order_amount INTEGER, created_at INTEGER);
+CREATE TABLE v2_stat_user (id INTEGER PRIMARY KEY, user_id INTEGER, u INTEGER, d INTEGER,
+    record_at INTEGER, server_rate TEXT);
 CREATE TABLE v2_server_vless (
     id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT, host TEXT, port INTEGER, server_port INTEGER,
     parent_id INTEGER, sort INTEGER, created_at INTEGER, updated_at INTEGER, rate TEXT,

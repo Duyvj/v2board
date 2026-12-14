@@ -19,6 +19,14 @@ if (DB::connection()->getDriverName() !== 'sqlite' || DB::connection()->getDatab
 if (!Schema::hasTable('v2_user')) {
     DB::transaction(function () {
         DB::unprepared(file_get_contents(__DIR__ . '/schema.sql'));
+        DB::table('v2_knowledge')->insert([
+            'language' => 'vi-VN', 'show' => 1, 'sort' => 1, 'updated_at' => time(),
+            'category' => 'Bản thử Windows', 'title' => 'Đăng nhập Android và quản lý thiết bị',
+            'body' => "Vào mục **Thiết bị** trên web để tải APK, xem số máy đã liên kết hoặc gỡ máy cũ.\n\n"
+                . "Trên giả lập Android Studio, nhập `http://10.0.2.2:18086` làm địa chỉ máy chủ. "
+                . "Để thử qua USB, xem DOC-TRUOC.txt trong bộ cài Windows.\n\n"
+                . "Bản thử chỉ dùng tài khoản mẫu và gói 0 ₫. Bạn cần node VPN riêng để kết nối Internet.",
+        ]);
         foreach ([['Khởi đầu', 1, 50], ['Đồng hành', 3, 150], ['Gia đình', 6, 500]] as $i => $item) {
             Plan::create(['name' => $item[0], 'device_limit' => $item[1], 'transfer_enable' => $item[2],
                 'month_price' => 0, 'speed_limit' => null, 'group_id' => 1, 'show' => 1, 'sort' => $i + 1]);

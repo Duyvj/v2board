@@ -38,20 +38,25 @@ hoặc cung cấp node VPN đi Internet. Không dùng tài khoản hoặc mật 
    Không dùng IP mạng LAN hoặc địa chỉ trên Internet qua HTTP.
 
 4. Thử các tình huống
-   • Đăng nhập web bằng quantri@example.org. Từ Tổng quan, mở cảnh báo
-     hoặc vào Tài khoản → Cảnh báo dùng chung UUID. Chọn Xem tài khoản
+   • Đăng nhập web bằng quantri@example.org. Từ Trang Chủ, mở cảnh báo
+     hoặc vào Thiết bị → Cảnh báo dùng chung UUID. Chọn Xem tài khoản
      để xem máy mẫu của canhbao@example.org. Có thể gỡ riêng máy đó.
      Dữ liệu minh họa gồm 2 IP trong 2 phút, không có kết nối VPN thật.
      Mẫu chuyển sang “Đã ghi nhận” sau khi báo cáo hết hạn.
    • day@example.org bị chặn ở màn hình đăng nhập. Gỡ máy mẫu trên web
      rồi đăng nhập lại trên app. Web không chiếm chỗ thiết bị.
    • moi@example.org đăng nhập được và báo “Tài khoản chưa mua gói.”
-     Trên web, vào Gói cước → Đồng hành → Tạo đơn hàng → Kích hoạt gói.
+     Trên web, vào Mua Gói Dịch Vụ → Đồng hành → Mua gói ngay.
+     Chọn Đặt hàng, kiểm tra tổng tiền 0 ₫ rồi bấm Kết toán.
      Trở lại ứng dụng và chạm nút làm mới để xem số máy tăng lên 3.
    • “Chưa có máy chủ” là trạng thái dự kiến của bản thử cục bộ. Để nối
      Internet qua VPN, cần panel HTTPS và một node VPN đã cấu hình.
-   • Đăng xuất vẫn giữ thiết bị. Để đổi máy, chọn Thiết bị → Gỡ.
+   • Đăng xuất vẫn giữ thiết bị. Để đổi máy, chọn Thiết bị → Gỡ thiết bị.
      Gỡ máy rồi đăng nhập lại sẽ cấp UUID khác.
+
+   • Giao diện mặc định V2Board vẫn hiện các mục hỗ trợ và tài chính.
+     Bản Windows chỉ mở các API phục vụ thử tại chỗ, không gửi yêu cầu
+     hỗ trợ, nạp tiền, quy đổi hay cung cấp trang quản trị đầy đủ.
 
 5. Kết thúc
    Nhấn Ctrl+C ở cửa sổ chạy panel. Nếu đã chuyển tiếp cổng qua USB, chạy

@@ -21,7 +21,7 @@ if ($path === '/clients/noi-vpn.apk') {
     readfile($apk);
     exit;
 }
-if (preg_match('#^/noi/(?:[a-zA-Z0-9_-]+/)*[a-zA-Z0-9_-]+\.(?:png|ttf|svg|js|css)$#D', $path)) {
+if (preg_match('#^/theme/default/assets/(?:[a-zA-Z0-9_-]+/)*[a-zA-Z0-9_. -]+\.(?:png|ttf|eot|woff2?|svg|js|css)$#D', rawurldecode($path))) {
     return false;
 }
 if ($path === '/api/v1/passport/comm/sendEmailVerify' || $path === '/api/v1/passport/auth/forget') {
@@ -31,6 +31,10 @@ if ($path === '/api/v1/passport/comm/sendEmailVerify' || $path === '/api/v1/pass
     exit;
 }
 $routes = [
+    'guest/comm/config', 'passport/comm/pv', 'user/comm/config', 'user/checkLogin',
+    'user/getStat', 'user/notice/fetch', 'user/knowledge/fetch', 'user/server/fetch',
+    'user/ticket/fetch', 'user/invite/fetch', 'user/invite/details', 'user/invite/save',
+    'user/stat/getTrafficLog', 'user/update', 'user/resetSecurity',
     'passport/auth/login', 'passport/auth/register', 'passport/auth/token2Login',
     'app/login', 'app/register', 'app/nodes', 'user/info', 'user/getSubscribe',
     'user/devices', 'user/devices/remove', 'user/plan/fetch', 'user/getQuickLoginUrl',
@@ -38,6 +42,12 @@ $routes = [
     'user/order/fetch', 'user/order/getPaymentMethod', 'user/order/check',
     'user/order/cancel', 'user/order/checkout',
 ];
+if (str_starts_with($path, '/api/v1/user/') && !in_array(substr($path, 8), $routes, true)) {
+    http_response_code(422);
+    header('Content-Type: application/json; charset=UTF-8');
+    echo json_encode(['message' => 'Tính năng này cần máy chủ V2Board đầy đủ và không khả dụng trong bản thử Windows.']);
+    exit;
+}
 if ($path !== '/' && !str_starts_with($path, '/api/v1/')) {
     http_response_code(404);
     exit;

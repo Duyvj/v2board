@@ -15921,7 +15921,7 @@
                     title: Object(m["formatMessage"])({
                         id: "\u786e\u5b9a\u8981\u91cd\u7f6e\u8ba2\u9605\u4fe1\u606f\uff1f"
                     }),
-                    content: Object(m["formatMessage"])({
+                    content: window.v2boardDevices ? "Thao tác này gỡ tất cả thiết bị và thu hồi mọi UUID của tài khoản. Bạn sẽ cần đăng nhập lại trên từng máy." : Object(m["formatMessage"])({
                         id: "\u5982\u679c\u4f60\u7684\u8ba2\u9605\u5730\u5740\u6216\u4fe1\u606f\u6cc4\u9732\u53ef\u4ee5\u8fdb\u884c\u6b64\u64cd\u4f5c\u3002\u91cd\u7f6e\u540e\u4f60\u7684UUID\u53ca\u8ba2\u9605\u5c06\u4f1a\u53d8\u66f4\uff0c\u9700\u8981\u91cd\u65b0\u8fdb\u884c\u8ba2\u9605\u3002"
                     }),
                     onOk() {
@@ -17249,7 +17249,7 @@
         document.getElementsByTagName("head")[0].appendChild(l),
         Object(i["e"])("i18n"))
             Object(o["setLocale"])(Object(i["e"])("i18n"));
-        else
+        else if (!window.v2boardDevices)
             switch (navigator.language.split("-")[0]) {
             case "ja":
                 Object(o["setLocale"])("ja-JP");
@@ -24090,7 +24090,11 @@
                             className: "nav-main-link-icon si si-bar-chart"
                         })
                     }]
-                }
+                };
+                if (window.v2boardDevices) this.state.nav.splice(this.state.nav.findIndex(item => item.href === "/profile") + 1, 0, {
+                    title: "Thiết bị", type: "item", href: "/devices",
+                    icon: i.a.createElement("i", {className: "nav-main-link-icon si si-screen-smartphone"})
+                });
             }
             componentDidMount() {}
             renderMenu(e, t, n, r) {
@@ -30987,7 +30991,8 @@
                     id: "main-container"
                 }, l.a.createElement("div", {
                     className: "content content-full"
-                }, x.map(e=>e), m.length > 0 && l.a.createElement("div", {
+                }, window.v2boardDevices && s.userInfo && s.userInfo.admin_path && l.a.createElement(window.v2boardDevices.Banner, {path:s.userInfo.admin_path}),
+                x.map(e=>e), m.length > 0 && l.a.createElement("div", {
                     className: "row mb-3 mb-md-0"
                 }, l.a.createElement("div", {
                     className: "col-12 mb-sm-4"
@@ -31064,7 +31069,7 @@
                     className: "font-w700"
                 },"  "), l.a.createElement("span", {
                     className: "font-w700"
-                }, Object(b["formatMessage"])({
+                }, window.v2boardDevices ? " · " + window.v2boardDevices.count(d) : Object(b["formatMessage"])({
                     id: "\u5728\u7ebf\u8bbe\u5907 {alive_ip}/{device_limit}"
                 }, {
                     alive_ip: d.alive_ip,
@@ -31134,7 +31139,7 @@
                         float: "right"
                     },
                     className: "nav-main-link-icon si si-book-open"
-                })), l.a.createElement(g["a"], {
+                })), window.v2boardDevices ? l.a.createElement(window.v2boardDevices.Shortcut) : l.a.createElement(g["a"], {
                     subscribeUrl: d.subscribe_url
                 }, l.a.createElement("div", {
                     className: "v2board-shortcuts-item"
@@ -35390,7 +35395,7 @@
                     verify: e,
                     redirect: t
                 }),
-                this.props.dispatch({
+                (!e || !window.v2boardDevices) && this.props.dispatch({
                     type: "user/checkLogin",
                     redirect: t
                 }),
@@ -45046,6 +45051,7 @@
                             while (1)
                                 switch (e.prev = e.next) {
                                 case 0:
+                                    window.v2boardDevices && window.v2boardDevices.logout(),
                                     Object(u["o"])(),
                                     c.a.push("/login");
                                 case 2:
@@ -45325,6 +45331,10 @@
             exact: !0,
             component: n("TkWt").default
         }];
+        if (window.v2boardDevices) {
+            const page = window.v2boardDevices.install(o.a, n("L12J").a, n("/MKj").c, n("kLXV").a, n("tsqr").a);
+            k.push({path: "/devices", exact: true, component: page});
+        }
         window.g_routes = k;
         var S = n("PszG");
         S.applyForEach("patchRoutes", {
@@ -52487,7 +52497,7 @@
                             i.json();
                         case 12:
                             if (a = e.sent,
-                            403 !== i.status) {
+                            403 !== i.status && !(window.v2boardDevices && i.status === 401)) {
                                 e.next = 17;
                                 break
                             }

@@ -56,9 +56,14 @@
 <body>
 <div id="root"></div>
 {!! $theme_config['custom_html'] !!}
+@if (config('app.device_mode'))
+    <script src="/theme/{{$theme}}/assets/devices.js?v={{filemtime(public_path('theme/default/assets/devices.js'))}}"
+            data-apk="{{ config('v2board.android_download_url') ?: (is_file(public_path('clients/noi-vpn.apk')) ? '/clients/noi-vpn.apk' : '') }}"
+            data-demo="{{ (int) config('noi_demo', false) }}"></script>
+@endif
 <script src="/theme/{{$theme}}/assets/vendors.async.js?v={{$version}}"></script>
 <script src="/theme/{{$theme}}/assets/components.async.js?v={{$version}}"></script>
-<script src="/theme/{{$theme}}/assets/umi.js?v={{$version}}"></script>
+<script src="/theme/{{$theme}}/assets/umi.js?v={{$version}}-{{filemtime(public_path('theme/default/assets/umi.js'))}}"></script>
 @if (file_exists(public_path("/theme/{$theme}/assets/custom.js")))
     <script src="/theme/{{$theme}}/assets/custom.js?v={{$version}}"></script>
 @endif
