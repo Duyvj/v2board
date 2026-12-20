@@ -28,10 +28,8 @@ class DeviceSharingTest extends DeviceTestCase
         $this->phone = $this->login($this->member, 'phone')->assertOk()->json('data');
         $this->id = $this->phone['device_id'];
         $admin = $this->account(['email' => 'ops@example.org', 'is_admin' => 1]);
-        $web = $this->login($admin, null, '/api/v1/passport/auth/login')->assertOk()->json('data');
-        $this->admin = ['Authorization' => $web['auth_data']];
-        $prefix = $this->getJson('/api/v1/user/info', $this->admin)->json('data.admin_path');
-        $this->endpoint = "/api/v1/{$prefix}/user/deviceAlerts";
+        $this->admin = $this->adminHeaders($admin);
+        $this->endpoint = $this->adminUrl('user/deviceAlerts');
         DB::table('v2_server_vless')->insert(['id' => 2, 'group_id' => '[1]', 'sort' => 2]);
     }
 
@@ -91,7 +89,7 @@ class DeviceSharingTest extends DeviceTestCase
         }
         $this->getJson(self::SUB, $headers)->assertOk();
         $this->getJson(self::NODE)->assertJsonPath('users.0.uuid', $this->phone['uuid']);
-        $this->getJson('/api/v1/user/devices', $headers)->assertDontSee('last_seen_at')->assertDontSee('ip_count');
+        $this->getJson('/api/v1/user/devices', $headers)->assertForbidden()->assertDontSee('last_seen_at')->assertDontSee('ip_count');
         $this->login($this->member, 'phone')->assertOk()->assertJsonPath('data.uuid', $this->phone['uuid']);
         $this->getJson(str_replace('/user?', '/alivelist?', self::NODE))->assertExactJson(['alive' => []]);
     }

@@ -1,83 +1,63 @@
-// Optional device page for the default V2Board theme. Use its existing React,
-// menu, layout, confirmation dialog and session, including on mobile.
+// Device management is mounted only by the V2Board admin SPA. Each request is
+// authorized again by Admin middleware, including requests from a saved tab.
 (function () {
     'use strict';
-    const settings = document.currentScript.dataset;
-    const demo = settings.demo === '1';
-    const token = () => localStorage.getItem('authorization');
-    const validPath = value => typeof value === 'string' && /^[\w-]+$/.test(value);
-    const aliases = {plans:'plan', orders:'order', account:'profile', forgot:'forgetpassword'};
-    const alias = path => Object.prototype.hasOwnProperty.call(aliases, path) ? aliases[path] : path;
-    // Pick V2Board's bundled Vietnamese translation on the first visit.
-    // A language chosen from the stock selector always takes precedence.
-    if (!localStorage.getItem('umi_locale')) localStorage.setItem('umi_locale', 'vi-VN');
-
-    // Existing Android builds use these links. Normalize before Umi reads the hash.
-    function appLink() {
-        const [path, query] = location.hash.replace(/^#\/?/, '').split('?');
-        if (!path) return;
-        let route = alias(path);
-        const params = new URLSearchParams(query);
-        if (route === 'login' && params.has('redirect')) {
-            params.set('redirect', alias(params.get('redirect')));
-        }
-        if (path === 'account' && params.has('alerts')) route = 'devices';
-        if ((route === 'devices' || path === 'plans') && !token()) {
-            params.set('redirect', route);
-            route = 'login';
-        }
-        if (route === path && !(path === 'login' && params.has('redirect'))) return;
-        const suffix = params.toString();
-        const hash = '#/' + route + (suffix ? '?' + suffix : '');
-        if (hash !== location.hash) history.replaceState(history.state, '', hash);
+    const demo = document.currentScript.dataset.demo === '1';
+    // Keep the admin login in this tab, separate from the customer portal.
+    const sessionKey = 'v2board.admin.authorization';
+    const token = () => sessionStorage.getItem(sessionKey);
+    const save = value => sessionStorage.setItem(sessionKey, value);
+    const clear = () => sessionStorage.removeItem(sessionKey);
+    const panel = '/' + encodeURIComponent(window.settings.secure_path);
+    const prefix = '/api/v1' + panel + '/user/';
+    let selectedEmail = '';
+    function open(email) {
+        selectedEmail = email;
+        location.hash = '/devices';
     }
-    appLink();
-
-    function downloadUrl() {
-        if (!settings.apk) return '';
-        try {
-            const url = new URL(settings.apk, location.origin);
-            if (url.protocol === 'https:' || url.origin === location.origin) return url.href;
-        } catch {}
-        return '';
+    function login() {
+        clear();
+        selectedEmail = '';
+        location.replace('#/login?redirect=devices');
     }
-    const apk = downloadUrl();
+    function landing() {
+        return demo || new URLSearchParams(location.hash.split('?')[1]).get('redirect') === 'devices'
+            ? '/devices' : '/dashboard';
+    }
     const date = timestamp => timestamp ? new Date(timestamp * 1000).toLocaleString('vi-VN', {
         hour:'2-digit', minute:'2-digit', day:'2-digit', month:'2-digit', year:'numeric',
     }) : '—';
-    const count = profile => 'Đã liên kết ' + (profile.device_count ?? 0) + '/' + (profile.device_limit ?? '∞') + ' thiết bị';
 
     async function request(path, body, signal) {
         const session = token();
-        if (!session) throw new Error('Vui lòng đăng nhập lại.');
+        if (!session) {
+            login();
+            throw new Error('Vui lòng đăng nhập quản trị.');
+        }
         const headers = {Accept:'application/json', Authorization:session, 'Content-Language':'vi-VN'};
         if (body) headers['Content-Type'] = 'application/json';
-        const response = await fetch('/api/v1/' + path, {
+        const response = await fetch(prefix + path, {
             method:body ? 'POST' : 'GET', headers, signal, cache:'no-store',
             body:body ? JSON.stringify(body) : undefined, credentials:'same-origin',
         });
         if (session !== token()) throw new Error('Phiên đăng nhập đã thay đổi.');
-        if (response.status === 401) {
-            localStorage.removeItem('authorization');
-            location.replace('/#/login?redirect=devices');
+        if (response.status === 401 || response.status === 403) {
+            login();
+            throw new Error('Vui lòng đăng nhập bằng tài khoản quản trị.');
         }
         const json = await response.json().catch(() => null);
-        if (!response.ok || !json) {
-            throw new Error(json?.message || 'Không thể tải dữ liệu. Vui lòng thử lại.');
-        }
+        if (!response.ok || !json) throw new Error(json?.message || 'Không thể tải dữ liệu. Vui lòng thử lại.');
         return json;
     }
 
-    function logout() {
-        const session = token();
+    function logout(session = token()) {
         if (session) fetch('/api/v1/user/logout', {
             method:'POST', headers:{Authorization:session, Accept:'application/json'}, keepalive:true,
         }).catch(() => {});
     }
 
-    function install(React, Layout, connect, Modal, message) {
+    function install(React, Layout, Modal, message) {
         const {createElement:h, useState, useEffect, useRef} = React;
-        const icon = name => h('i', {className:'si si-' + name, 'aria-hidden':true});
         const button = (text, click, kind = 'secondary', disabled = false) => h('button', {
             type:'button', className:'btn btn-sm btn-' + kind, onClick:click, disabled,
         }, text);
@@ -120,45 +100,32 @@
             return state.path === path ? state : {};
         }
 
-        function Banner({path}) {
-            const {data} = useData(validPath(path) ? path + '/user/deviceAlerts' : '', 0, true);
+        function Banner() {
+            const {data} = useData('deviceAlerts', 0, true);
             if (!data?.enabled || !data.total) return null;
             return note(h('a', {className:'alert-link', href:'#/devices?alerts=1'},
                 data.active_count ? data.active_count + ' UUID đang hoạt động từ nhiều IP' :
-                    data.total + ' UUID có cảnh báo trong 24 giờ qua',
-                demo ? ' · Mô phỏng' : '', ' · Xem cảnh báo'), 'warning');
-        }
-
-        function Shortcut() {
-            return h('div', {className:'v2board-shortcuts-item', role:'link', tabIndex:0,
-                onClick:() => { location.hash = '/devices'; },
-                onKeyDown:e => { if (e.key === 'Enter') location.hash = '/devices'; }},
-                h('div', null, 'Quản lý thiết bị'),
-                h('div', {className:'description'}, apk ? 'Tải ứng dụng Android và quản lý máy đã liên kết' : 'Xem hoặc gỡ máy đã liên kết với ứng dụng'),
-                h('i', {className:'nav-main-link-icon si si-screen-smartphone', style:{float:'right'}}));
+                    data.total + ' UUID có cảnh báo trong 24 giờ qua', ' · Xem cảnh báo'), 'warning');
         }
 
         function deviceList(result, remove) {
             return h('div', null,
-                h('p', {className:'font-w600'}, count({device_count:result.data.length, device_limit:result.device_limit})),
+                h('p', {className:'font-w600 text-break'}, result.account.email + ' · Đã liên kết ' + result.data.length + '/' + (result.device_limit ?? '∞') + ' thiết bị'),
                 result.data.length ? result.data.map(d => row(d.id, [
                     h('strong', {key:'name'}, d.name || 'Thiết bị ' + d.slot),
                     h('div', {key:'login', className:'font-size-sm text-muted'},
                         '#' + d.id + ' · Đăng nhập gần nhất · ' + date(d.last_login_at)),
                     !d.within_limit && h('span', {key:'limit', className:'badge badge-warning'}, 'Vượt giới hạn'),
                 ], button('Gỡ thiết bị', () => remove(d, result.account), 'outline-danger'))) :
-                    h('p', {className:'text-muted mb-0'}, 'Chưa có máy nào được liên kết. Đăng nhập trên app để thêm máy.'));
+                    h('p', {className:'text-muted mb-0'}, 'Tài khoản chưa liên kết thiết bị.'));
         }
 
-        function Alerts({path, revision, inspect, remove}) {
-            const [page, setPage] = useState(1);
-            const [reload, setReload] = useState(0);
+        function Alerts({data, setPage, reload, inspect, remove}) {
             const target = useRef(null);
-            const {data, error} = useData(path + '/user/deviceAlerts?page=' + page, revision + reload, true);
             useEffect(() => {
                 if (location.hash.includes('alerts=1')) target.current?.scrollIntoView({block:'start'});
             }, []);
-            const refresh = button('Làm mới', () => setReload(v => v + 1));
+            const refresh = button('Làm mới', reload);
             function status() {
                 if (demo) return 'Dữ liệu mô phỏng trên Windows. Bản thử không nhận lưu lượng VPN.';
                 if (!data.running) return 'Chưa có lượt kiểm tra gần đây. Hãy kiểm tra lịch chạy của V2Board.';
@@ -180,7 +147,7 @@
                     button('Gỡ thiết bị', () => remove(d, {id:d.user_id, email:d.email}), 'outline-danger')));
             }
             return h('div', {ref:target, style:{scrollMarginTop:'80px'}}, block('Cảnh báo dùng chung UUID', refresh,
-                error ? note(error, 'danger') : !data ? 'Đang tải…' : !data.enabled ? 'Đã tắt cảnh báo trong cấu hình máy chủ.' :
+                !data.enabled ? 'Đã tắt cảnh báo trong cấu hình máy chủ.' :
                 h(React.Fragment, null, h('p', {className:'text-muted font-size-sm'}, status()),
                     note('Từ 2 IP cùng hoạt động trong ít nhất 2 phút, mỗi IP có tối thiểu 3 báo cáo. Một máy dùng hai mạng hoặc cả IPv4 và IPv6 có thể gây báo nhầm. Hệ thống không tự khóa.', 'warning'),
                     h('p', {className:'font-w600'}, data.total ? data.active_count + ' đang ghi nhận · ' + data.total +
@@ -193,15 +160,22 @@
         }
 
         function Page(props) {
-            const {email, admin_path:path} = props.profile;
             const [revision, setRevision] = useState(0);
+            const [page, setPage] = useState(1);
             const [query, setQuery] = useState('');
             const [lookup, setLookup] = useState({});
             const counter = useRef(0);
             const search = useRef(null);
-            const admin = validPath(path);
-            const {data, error} = useData('user/devices', revision);
             const reload = () => setRevision(v => v + 1);
+            const alerts = useData('deviceAlerts?page=' + page, revision, true);
+            const allowed = !!alerts.data;
+            useEffect(() => {
+                if (allowed && selectedEmail) {
+                    const email = selectedEmail;
+                    selectedEmail = '';
+                    inspect(email);
+                }
+            }, [allowed]);
             useEffect(() => () => { counter.current++; }, []);
             async function inspect(address) {
                 const id = ++counter.current;
@@ -209,7 +183,7 @@
                 setLookup({busy:true});
                 search.current?.scrollIntoView({block:'center'});
                 try {
-                    const result = await request(path + '/user/devices', {email:address});
+                    const result = await request('devices', {email:address});
                     if (id === counter.current) setLookup({result});
                 } catch (err) {
                     if (id === counter.current) setLookup({error:err.message});
@@ -217,7 +191,7 @@
             }
             function remove(device, account) {
                 const name = device.name || 'Thiết bị ' + device.slot;
-                const owner = account?.email || email;
+                const owner = account.email;
                 Modal.confirm({
                     title:'Gỡ thiết bị?',
                     content:h('div', null, h('p', {style:{overflowWrap:'anywhere'}}, name + ' · #' + device.id + ' · ' + owner),
@@ -225,36 +199,37 @@
                     okText:'Gỡ thiết bị', okType:'danger', cancelText:'Giữ lại',
                     async onOk() {
                         try {
-                            await request((account ? path + '/' : '') + 'user/devices/remove',
-                                {device_id:device.id, ...(account && {user_id:account.id})});
+                            await request('devices/remove', {device_id:device.id, user_id:account.id});
                             reload();
-                            if (lookup.result?.account.email === owner) inspect(owner);
+                            if (lookup.result?.account.id === account.id) inspect(owner);
                             message.success('Đã gỡ thiết bị.');
                         } catch (err) { message.error(err.message); }
                     },
                 });
             }
-            return h(Layout, {...props, title:'Thiết bị'},
-                h('main', {id:'main-container'}, h('div', {className:'content content-full'},
-                    block('Thiết bị đã liên kết', button('Làm mới', reload),
-                        error ? note(error,'danger') : data ? deviceList(data, remove) : 'Đang tải…',
-                        h('div', {className:'border-top pt-3 mt-3'},
-                            h('p', {className:'mb-2 text-break'}, 'Địa chỉ máy chủ trên ứng dụng · ', h('strong', null, location.origin)),
-                            apk && h('a', {className:'btn btn-primary btn-sm', href:apk, download:true, rel:'noopener'}, icon('cloud-download'), ' Tải app Android'))),
-                    admin && h('div', {ref:search}, block('Quản trị thiết bị',
-                        !demo && h('a', {href:'/' + path, target:'_blank', rel:'noopener'}, 'Mở V2Board'),
-                        h('form', {onSubmit:e => { e.preventDefault(); inspect(query.trim()); }},
-                            h('label', {htmlFor:'device-email'}, 'Email của khách hàng'),
-                            h('div', {className:'input-group mb-3'},
-                                h('input', {id:'device-email', className:'form-control', type:'email', value:query, required:true,
-                                    maxLength:64, autoComplete:'off', placeholder:'khach@example.org',
-                                    onChange:e => { counter.current++; setQuery(e.target.value); setLookup({}); }}),
-                                h('div', {className:'input-group-append'}, h('button', {type:'submit', className:'btn btn-primary', disabled:lookup.busy}, 'Tra cứu')))),
-                        lookup.error && note(lookup.error,'danger'), lookup.result && deviceList(lookup.result, remove))),
-                    admin && h(Alerts, {path, revision, inspect, remove}))));
+            if (!allowed) return h('div', {className:'content text-center mt-5'}, alerts.error
+                ? h(React.Fragment, null, note(alerts.error, 'danger'), button('Thử lại', reload)) : 'Đang tải…');
+            return h(Layout, {...props, title:'Quản lý thiết bị'},
+                h('div', {ref:search}, block('Tra cứu thiết bị', null,
+                    h('form', {onSubmit:e => { e.preventDefault(); inspect(query.trim()); }},
+                        h('label', {htmlFor:'device-email'}, 'Email của khách hàng'),
+                        h('div', {className:'input-group mb-3'},
+                            h('input', {id:'device-email', className:'form-control', type:'email', value:query, required:true,
+                                maxLength:64, autoComplete:'off', placeholder:'khach@example.org',
+                                onChange:e => { counter.current++; setQuery(e.target.value); setLookup({}); }}),
+                            h('div', {className:'input-group-append'}, h('button', {type:'submit', className:'btn btn-primary', disabled:lookup.busy}, 'Tra cứu')))),
+                    lookup.error && note(lookup.error,'danger'), lookup.result && deviceList(lookup.result, remove))),
+                h(Alerts, {data:alerts.data, page, setPage, reload, inspect, remove}));
         }
-        Object.assign(window.v2boardDevices, {Banner, Shortcut});
-        return connect(state => ({profile:state.user.userInfo}))(Page);
+        const openAccount = (account, label) => h('a', {
+            href:'#/devices',
+            onClick:e => { e.preventDefault(); open(account.email); },
+        }, label);
+        window.v2boardDeviceAdmin.action = account => account && openAccount(account, 'Quản lý thiết bị');
+        window.v2boardDeviceAdmin.count = account => openAccount(account,
+            account.device_count + ' / ' + (account.effective_device_limit ?? '∞'));
+        window.v2boardDeviceAdmin.Banner = Banner;
+        return Page;
     }
-    window.v2boardDevices = {install, count, logout};
+    window.v2boardDeviceAdmin = {install, logout, landing, demo, token, save, clear, loginPath:panel + '/auth/login'};
 })();

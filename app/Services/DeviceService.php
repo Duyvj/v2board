@@ -40,8 +40,14 @@ class DeviceService
 
     public function limit(): ?int
     {
-        if (!$this->plan) return 1;
-        $limit = (int)($this->user->device_limit ?? $this->plan->device_limit);
+        return self::limitFor($this->user, $this->plan);
+    }
+
+    // The admin table already has the plans for an entire page of users.
+    public static function limitFor(User $user, ?Plan $plan): ?int
+    {
+        if (!$plan) return 1;
+        $limit = (int)($user->device_limit ?? $plan->device_limit);
         return $limit > 0 ? $limit : null;
     }
 
@@ -49,7 +55,7 @@ class DeviceService
     {
         $limit = $this->limit();
         if ($limit !== null && $slot > $limit) {
-            self::fail(403, 'DEVICE_LIMIT_EXCEEDED', "Tài khoản đã vượt quá giới hạn {$limit} thiết bị.", [
+            self::fail(403, 'DEVICE_LIMIT_EXCEEDED', "Tài khoản đã vượt quá giới hạn {$limit} thiết bị. Vui lòng liên hệ quản trị viên nếu cần đổi máy.", [
                 'device_limit' => $limit,
                 'device_count' => UserDevice::boundTo($this->user->id)->count(),
             ]);
@@ -60,17 +66,17 @@ class DeviceService
     public function bind(Request $request): UserDevice
     {
         $hash = $this->fingerprint($request);
-        $label = $request->input('device_name');
-        $name = is_string($label) ? mb_substr(trim(preg_replace('/[\x00-\x1f\x7f]/', '', $label)), 0, 96) : '';
         $devices = UserDevice::boundTo($this->user->id);
         $device = (clone $devices)->where('hwid_hash', $hash)->first();
         if ($device) {
             $this->checkSlot($device->slot);
-            if ($name !== '') $device->name = $name;
+            // A login refreshes activity but cannot rename an enrolled device.
             $device->touch();
         } else {
             $slot = $devices->count() + 1;
             $this->checkSlot($slot);
+            $label = $request->input('device_name');
+            $name = is_string($label) ? mb_substr(trim(preg_replace('/[\x00-\x1f\x7f]/', '', $label)), 0, 96) : '';
             // A fresh namespace on each enrolment prevents a removed UUID being reused.
             $device = UserDevice::create([
                 'user_id' => $this->user->id,
@@ -133,7 +139,6 @@ class DeviceService
                 'slot' => $device->slot,
                 'created_at' => $device->created_at,
                 'last_login_at' => $device->updated_at,
-                'is_current' => $device->id === ($this->device->id ?? null),
                 'within_limit' => $limit === null || $device->slot <= $limit,
             ]);
         return ['data' => $devices, 'device_limit' => $limit];
@@ -170,7 +175,12 @@ class DeviceService
         });
     }
 
-    public static function fail(int $status, string $code, string $message, array $data = []): void
+    public static function adminRequired(): never
+    {
+        self::fail(403, 'DEVICE_ADMIN_REQUIRED', 'Chỉ quản trị viên được quản lý thiết bị. Vui lòng liên hệ quản trị viên nếu cần đổi máy.');
+    }
+
+    public static function fail(int $status, string $code, string $message, array $data = []): never
     {
         throw new HttpResponseException(response()->json([
             'code' => $code,

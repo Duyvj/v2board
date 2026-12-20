@@ -6,7 +6,7 @@ Kho này cung cấp web và API. Ứng dụng Android và APK được quản l�
 
 ## Bật nút tải ứng dụng
 
-Nút **Tải app Android** nằm trong mục **Thiết bị** của giao diện mặc định V2Board. Nút này ẩn khi chưa có bản cài. Khi muốn cung cấp APK cho người truy cập web, chọn một trong hai cách sau.
+Nút **Tải app Android** nằm trong các lối tắt ở **Trang Chủ** của giao diện mặc định V2Board. Nút này ẩn khi chưa có bản cài. Khi muốn cung cấp APK cho người truy cập web, chọn một trong hai cách sau.
 
 1. Trong quản trị V2Board, đặt `android_download_url` thành địa chỉ HTTPS trực tiếp của tệp APK. URL phải dùng được trên điện thoại và không yêu cầu quyền vào kho mã nguồn.
 2. Tạo thư mục `public/clients` và chép bản APK bạn muốn phát hành vào `public/clients/noi-vpn.apk`. Cấp quyền đọc tệp cho Nginx. Để trống `android_download_url` để web tự nhận tệp này. Git bỏ qua APK khi cập nhật.
@@ -15,7 +15,7 @@ Nếu muốn thử trong nhóm riêng, chuyển APK trực tiếp cho người t
 
 ## Liên kết từ ứng dụng
 
-Giao diện `default` xử lý các liên kết của APK hiện tại. `#/plans` mở trang mua gói `#/plan`, kể cả khi app gửi liên kết đăng nhập một lần. `#/forgot` mở `#/forgetpassword`. Nút quản lý máy mở `#/devices`. Nếu chưa đăng nhập, web đưa người dùng về đúng mục này sau khi đăng nhập. Đăng ký dùng trang `#/register` của V2Board.
+Giao diện `default` xử lý các liên kết của APK hiện tại. `#/plans` mở trang mua gói `#/plan`, kể cả khi app gửi liên kết đăng nhập một lần. `#/forgot` mở `#/forgetpassword`. `#/devices` chuyển về hỗ trợ vì việc gỡ máy chỉ dành cho quản trị viên. Đăng ký dùng trang `#/register` của V2Board.
 
 ## X-HWID và UUID
 
@@ -39,9 +39,9 @@ Các đường dẫn dưới đây dùng tiền tố `/api/v1`. App gửi `Accep
 | `POST /app/register` | Cùng điều kiện tạo tài khoản với web. Mã mời, CAPTCHA hoặc mã email tùy cấu hình panel. App hiện mở form đăng ký trên web. |
 | `GET /user/getSubscribe` | Tải lại gói, hạn, lưu lượng và trạng thái thiết bị sau khi thanh toán hoặc đổi gói. |
 | `GET /app/nodes` | Danh sách node được phép và cấu hình outbound của máy đang đăng nhập. |
-| `GET /user/devices` | Tên, ID, thứ tự, thời điểm liên kết và đăng nhập gần nhất. Không trả dấu băm hoặc UUID của các máy. |
-| `POST /user/devices/remove` | JSON `{"device_id":1000000000}`. Gỡ liên kết và hủy các phiên của máy đó. |
 | `POST /user/logout` | Thoát phiên hiện tại, giữ liên kết. |
 | `POST /user/getQuickLoginUrl` | Với `{"redirect":"plans"}`, tạo liên kết một lần có hiệu lực tối đa 60 giây để mở web. |
+
+Quản trị viên dùng đường dẫn quản trị riêng, mở **用户管理 → Quản lý thiết bị** để tra cứu email, xem các máy và gỡ một máy. Khách không có API xem, đổi tên hoặc gỡ máy. Những endpoint cũ `/user/devices`, `/user/devices/remove` và `/user/resetSecurity` trả `DEVICE_ADMIN_REQUIRED` trong chế độ thiết bị.
 
 Chưa mua gói vẫn trả HTTP 200 và `NO_PLAN`. Gói hết hạn trả `PLAN_EXPIRED`, hết dung lượng trả `TRAFFIC_EXHAUSTED`. Cả ba trạng thái đều có `can_connect=false` và `uuid=null`. Quá giới hạn trả HTTP 403 với `DEVICE_LIMIT_EXCEEDED` ngay lúc đăng nhập, không cấp phiên. Thiếu hay sai định dạng mã máy trả 422 `INVALID_HWID`. Phiên sai máy trả 403 `DEVICE_MISMATCH`. Phiên đã hủy trả 401.

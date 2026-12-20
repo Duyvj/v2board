@@ -16,7 +16,6 @@ use App\Services\AuthService;
 use App\Services\DeviceService;
 use App\Services\OrderService;
 use App\Services\UserService;
-use App\Utils\CacheKey;
 use App\Utils\Helper;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
@@ -38,7 +37,7 @@ class UserController extends Controller
         }
         $authService = new AuthService($user);
         return response([
-            'data' => $authService->getSessions()
+            'data' => $authService->getSessions(customerView: true)
         ]);
     }
 
@@ -50,7 +49,7 @@ class UserController extends Controller
         }
         $authService = new AuthService($user);
         return response([
-            'data' => $authService->removeSession($request->input('session_id'))
+            'data' => $authService->removeSession($request->input('session_id'), customerView: true)
         ]);
     }
 
@@ -298,10 +297,6 @@ class UserController extends Controller
         $user['avatar_url'] = 'https://cravatar.cn/avatar/' . md5($user->email) . '?s=64&d=identicon';
         if (config('app.device_mode')) {
             $this->applyDeviceDetails($request, $user);
-            if ($request->user['is_admin'] && !$request->attributes->has('app_device')) {
-                $user['admin_path'] = config('v2board.secure_path',
-                    config('v2board.frontend_admin_path', hash('crc32b', config('app.key'))));
-            }
         }
         return response([
             'data' => $user
@@ -398,6 +393,8 @@ class UserController extends Controller
 
     public function resetSecurity(Request $request)
     {
+        // In device mode a reset would release every slot and revoke all UUIDs.
+        if (config('app.device_mode')) DeviceService::adminRequired();
         $user = User::find($request->user['id']);
         if (!$user) {
             abort(500, __('The user does not exist'));
@@ -479,24 +476,4 @@ class UserController extends Controller
         ]);
     }
 
-    public function getQuickLoginUrl(Request $request)
-    {
-        $user = User::find($request->user['id']);
-        if (!$user) {
-            abort(500, __('The user does not exist'));
-        }
-
-        $code = Helper::guid();
-        $key = CacheKey::get('TEMP_TOKEN', $code);
-        Cache::put($key, $user->id, 60);
-        $redirect = '/#/login?verify=' . $code . '&redirect=' . ($request->input('redirect') ? $request->input('redirect') : 'dashboard');
-        if (config('v2board.app_url')) {
-            $url = config('v2board.app_url') . $redirect;
-        } else {
-            $url = url($redirect);
-        }
-        return response([
-            'data' => $url
-        ]);
-    }
 }

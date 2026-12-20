@@ -14,10 +14,11 @@ echo <<<'HELP'
     NỐI VPN  /  BẢN THỬ TRÊN WINDOWS
 
     Mở trình duyệt tại http://127.0.0.1:18086
+    Quản lý thiết bị tại http://127.0.0.1:18086/admin
     Chỉ dùng tài khoản thử. Mật khẩu chung là NoiVPN-2026
 
     moi@example.org     Chưa mua gói, được liên kết 1 máy
-    day@example.org     Đã đủ 1 máy, thử gỡ máy trên web
+    day@example.org     Đã đủ 1 máy, nhờ quản trị viên gỡ máy mẫu
     thu@example.org     Đã có gói 3 máy
     quantri@example.org Quản trị viên, xem cảnh báo dùng chung UUID mô phỏng
 

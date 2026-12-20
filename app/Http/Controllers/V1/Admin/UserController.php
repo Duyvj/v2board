@@ -14,9 +14,9 @@ use App\Models\Order;
 use App\Models\Plan;
 use App\Models\TicketMessage;
 use App\Models\User;
+use App\Models\UserDevice;
 use App\Services\AuthService;
 use App\Services\DeviceService;
-use App\Services\DeviceSharingService;
 use App\Utils\Helper;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -24,40 +24,9 @@ use Illuminate\Support\Facades\Cache;
 
 class UserController extends Controller
 {
-    public function deviceAlerts(Request $request, DeviceSharingService $service)
-    {
-        abort_unless(config('app.device_mode'), 404);
-        $request->validate(['page' => 'sometimes|integer|min:1']);
-        $enabled = (bool) config('app.device_sharing_alerts');
-        $result = $enabled ? $service->overview((int) $request->query('page', 1)) : ['data' => []];
-        return response()->json(['enabled' => $enabled] + $result)
-            ->header('Cache-Control', 'private, no-store');
-    }
-
-    public function devices(Request $request)
-    {
-        abort_unless(config('app.device_mode'), 404);
-        $request->validate(['email' => 'required|string|email|max:64']);
-        $email = $request->input('email');
-        $user = User::where('email', $email)->first();
-        if (!$user || strcasecmp($user->email, $email) !== 0) {
-            DeviceService::fail(404, 'ACCOUNT_NOT_FOUND', 'Không tìm thấy tài khoản với email này.');
-        }
-        $result = (new DeviceService($user))->listing();
-        return response()->json($result + ['account' => $user->only(['id', 'email'])])
-            ->header('Cache-Control', 'private, no-store');
-    }
-
-    public function removeDevice(Request $request)
-    {
-        abort_unless(config('app.device_mode'), 404);
-        $request->validate(['user_id' => 'required|integer|min:1', 'device_id' => 'required|integer|min:1']);
-        DeviceService::remove((int)$request->input('user_id'), (int)$request->input('device_id'));
-        return response()->json(['data' => true]);
-    }
-
     public function resetSecret(Request $request)
     {
+        $request->validate(['id' => 'required|integer|min:1']);
         $user = User::find($request->input('id'));
         if (!$user) abort(500, '用户不存在');
         return response([
@@ -98,7 +67,14 @@ class UserController extends Controller
         $current = $request->input('current') ? $request->input('current') : 1;
         $pageSize = $request->input('pageSize') >= 10 ? $request->input('pageSize') : 10;
         $sortType = in_array($request->input('sort_type'), ['ASC', 'DESC']) ? $request->input('sort_type') : 'DESC';
-        $sort = $request->input('sort') ? $request->input('sort') : 'created_at';
+        $sort = $request->input('sort') ?: 'created_at';
+        $allowedSorts = [
+            'id', 'email', 'transfer_enable', 'u', 'd', 'expired_at',
+            'balance', 'commission_balance', 'created_at', 'updated_at',
+            'device_limit', 'device_count',
+        ];
+        if (!in_array($sort, $allowedSorts, true)) $sort = 'created_at';
+        if ($sort === 'device_count' && !config('app.device_mode')) $sort = 'created_at';
         $userModel = User::select(
             DB::raw('*'),
             DB::raw('(u+d) as total_used')
@@ -106,19 +82,29 @@ class UserController extends Controller
             ->orderBy($sort, $sortType);
         $this->filter($request, $userModel);
         $total = $userModel->count();
+        $deviceMode = config('app.device_mode');
+        if ($deviceMode) {
+            $userModel->addSelect(['device_count' => UserDevice::selectRaw('COUNT(*)')
+                ->whereColumn('user_id', 'v2_user.id')->whereNotNull('slot')]);
+        }
         $res = $userModel->forPage($current, $pageSize)
             ->get();
-        $plan = Plan::get();
-        for ($i = 0; $i < count($res); $i++) {
-            for ($k = 0; $k < count($plan); $k++) {
-                if ($plan[$k]['id'] == $res[$i]['plan_id']) {
-                    $res[$i]['plan_name'] = $plan[$k]['name'];
-                }
+        $plans = Plan::get()->keyBy('id');
+        foreach ($res as $user) {
+            $plan = $plans->get($user->plan_id);
+            if ($plan) $user->plan_name = $plan->name;
+            if ($deviceMode) {
+                // Count enrolled devices, including offline ones. Keep the raw
+                // per-user override for the edit form separate from this limit.
+                $user->device_count = (int)$user->device_count;
+                $user->effective_device_limit = DeviceService::limitFor($user, $plan);
+                $user->makeHidden(['password', 'password_algo', 'password_salt', 'uuid', 'token']);
+                continue;
             }
             //统计在线设备
             $countalive = 0;
             $ips = [];
-            $ips_array = Cache::get('ALIVE_IP_USER_'. $res[$i]['id']);
+            $ips_array = Cache::get('ALIVE_IP_USER_'. $user->id);
             if ($ips_array) {
                 $countalive = $ips_array['alive_ip'];
                 foreach($ips_array as $nodetypeid => $data) {
@@ -130,9 +116,9 @@ class UserController extends Controller
                     }
                 }
             }
-            $res[$i]['alive_ip'] = $countalive;
-            $res[$i]['ips'] = implode(', ', $ips);
-            $res[$i]['subscribe_url'] = Helper::getSubscribeUrl($res[$i]['token']);
+            $user->alive_ip = $countalive;
+            $user->ips = implode(', ', $ips);
+            $user->subscribe_url = Helper::getSubscribeUrl($user->token);
         }
         return response([
             'data' => $res,
@@ -145,10 +131,11 @@ class UserController extends Controller
         if (empty($request->input('id'))) {
             abort(500, '参数错误');
         }
-        $user = User::find($request->input('id'));
+        $user = User::findOrFail($request->input('id'));
         if ($user->invite_user_id) {
-            $user['invite_user'] = User::find($user->invite_user_id);
+            $user['invite_user'] = User::find($user->invite_user_id, ['id', 'email']);
         }
+        if (config('app.device_mode')) $user->makeHidden(['password', 'password_algo', 'password_salt', 'uuid', 'token']);
         return response([
             'data' => $user
         ]);
@@ -215,8 +202,8 @@ class UserController extends Controller
             $commissionBalance = $user['commission_balance'] / 100;
             $transferEnable = $user['transfer_enable'] ? $user['transfer_enable'] / 1073741824 : 0;
             $plan = $plans->get($user->plan_id);
-            $deviceLimit = config('app.device_mode') && !$plan
-                ? 1 : ($user->device_limit ?? $plan->device_limit ?? null);
+            $deviceLimit = config('app.device_mode')
+                ? DeviceService::limitFor($user, $plan) : ($user->device_limit ?? $plan->device_limit ?? null);
             $notUseFlow = (($user['transfer_enable'] - ($user['u'] + $user['d'])) / 1073741824) ?? 0;
             $planName = $plan->name ?? '无订阅';
             $subscribeUrl =  Helper::getSubscribeUrl($user['token']);

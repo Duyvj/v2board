@@ -3,7 +3,6 @@
 namespace App\Http\Controllers\V1\User;
 
 use App\Http\Controllers\Controller;
-use App\Models\User;
 use App\Services\DeviceService;
 use Illuminate\Http\Request;
 
@@ -12,17 +11,17 @@ class DeviceController extends Controller
     public function index(Request $request)
     {
         abort_unless(config('app.device_mode'), 404);
-        $userId = $request->user['id'];
-        $service = $request->attributes->get('app_device')
-            ?? new DeviceService(User::findOrFail($userId));
-        return response()->json($service->listing());
+        // The first APK requires a JSON array before it can load VPN nodes.
+        // Its user agent only selects an empty compatibility response, never access.
+        if ($request->attributes->has('app_device') && $request->userAgent() === 'NoiVPN/1.0.0 Android') {
+            return response()->json(['data' => []]);
+        }
+        DeviceService::adminRequired();
     }
 
-    public function remove(Request $request)
+    public function remove()
     {
         abort_unless(config('app.device_mode'), 404);
-        $request->validate(['device_id' => 'required|integer|min:1']);
-        DeviceService::remove($request->user['id'], (int)$request->input('device_id'));
-        return response()->json(['data' => true]);
+        DeviceService::adminRequired();
     }
 }

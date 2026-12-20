@@ -1,6 +1,6 @@
 # V2Board · Giới hạn thiết bị cho ứng dụng VPN
 
-Bản fork của [wyx2685/v2board](https://github.com/wyx2685/v2board) dùng giao diện khách hàng mặc định và trang quản trị gốc của V2Board. Trong chế độ thiết bị, menu **Thiết bị** cho phép xem và gỡ máy. Mỗi máy có UUID riêng. Ứng dụng Android được phát triển và phát hành riêng.
+Bản fork của [wyx2685/v2board](https://github.com/wyx2685/v2board) dùng giao diện khách hàng mặc định và trang quản trị gốc của V2Board. Trong chế độ thiết bị, khách chỉ thấy số máy đã liên kết. Quản trị viên dùng mục **Quản lý thiết bị** trong trang quản trị để tra cứu, cảnh báo và gỡ máy. Mỗi máy có UUID riêng. Ứng dụng Android được phát triển và phát hành riêng.
 
 **[Hướng dẫn cài trên VPS](docs/CAI-DAT.md)** · **[API thiết bị](docs/ANDROID.md)** · [Thử trên Windows](tools/demo/DOC-TRUOC.txt)
 
@@ -13,7 +13,7 @@ Bản fork của [wyx2685/v2board](https://github.com/wyx2685/v2board) dùng gia
 | Chưa mua gói | Đăng nhập thành công trên 1 máy, hiện “Tài khoản chưa mua gói.” và khóa kết nối VPN. |
 | Gói giới hạn N máy | Máy thứ N+1 bị chặn ngay khi đăng nhập. Các máy hợp lệ vẫn dùng được. |
 | Đăng xuất rồi đăng nhập trên cùng máy | Giữ nguyên chỗ và UUID. |
-| Gỡ máy trên web hoặc trong app | Hủy phiên của máy đó. Node thu hồi UUID khi đồng bộ. Lần liên kết tiếp theo cấp UUID mới. |
+| Quản trị viên gỡ máy trên trang quản trị | Hủy phiên của máy đó. Node thu hồi UUID khi đồng bộ. Lần liên kết tiếp theo cấp UUID mới. |
 | Đăng nhập web | Không chiếm chỗ. Có thể mua gói và gỡ máy ngay cả khi đã đủ thiết bị. |
 | Một UUID hoạt động từ nhiều IP | Cảnh báo quản trị viên nếu ít nhất 2 IP cùng xuất hiện kéo dài từ 2 phút, mỗi IP có tối thiểu 3 báo cáo. Không tự khóa. |
 
@@ -21,7 +21,7 @@ Android gửi `X-HWID`. Backend lưu dấu băm riêng theo tài khoản, cấp 
 
 ## Cảnh báo dùng chung UUID
 
-Đăng nhập trang khách hàng bằng tài khoản quản trị. Mở thông báo trên **Trang Chủ** hoặc vào **Thiết bị → Cảnh báo dùng chung UUID** để tra cứu và gỡ riêng thiết bị khi cần. [Tác vụ nền](docs/CAI-DAT.md#canh-bao-uuid) đọc báo cáo sẵn có của node, không thêm lượt xác thực khi kết nối VPN. Nhiều máy dùng cùng IP có thể không bị phát hiện. Một máy dùng hai mạng cũng có thể tạo cảnh báo.
+Đăng nhập đường dẫn quản trị bằng tài khoản quản trị. Mở thông báo trên **Trang Chủ** hoặc vào **Quản lý thiết bị → Cảnh báo dùng chung UUID** để tra cứu và gỡ riêng thiết bị khi cần. [Tác vụ nền](docs/CAI-DAT.md#canh-bao-uuid) đọc báo cáo sẵn có của node, không thêm lượt xác thực khi kết nối VPN. Nhiều máy dùng cùng IP có thể không bị phát hiện. Một máy dùng hai mạng cũng có thể tạo cảnh báo.
 
 ![Bản thử quản trị trên Windows với một cảnh báo mô phỏng](docs/previews/web-device-alerts.png)
 

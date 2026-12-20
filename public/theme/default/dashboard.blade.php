@@ -57,9 +57,8 @@
 <div id="root"></div>
 {!! $theme_config['custom_html'] !!}
 @if (config('app.device_mode'))
-    <script src="/theme/{{$theme}}/assets/devices.js?v={{filemtime(public_path('theme/default/assets/devices.js'))}}"
-            data-apk="{{ config('v2board.android_download_url') ?: (is_file(public_path('clients/noi-vpn.apk')) ? '/clients/noi-vpn.apk' : '') }}"
-            data-demo="{{ (int) config('noi_demo', false) }}"></script>
+    <script src="/theme/{{$theme}}/assets/app.js?v={{filemtime(public_path('theme/default/assets/app.js'))}}"
+            data-apk="{{ config('v2board.android_download_url') ?: (is_file(public_path('clients/noi-vpn.apk')) ? '/clients/noi-vpn.apk' : '') }}"></script>
 @endif
 <script src="/theme/{{$theme}}/assets/vendors.async.js?v={{$version}}"></script>
 <script src="/theme/{{$theme}}/assets/components.async.js?v={{$version}}"></script>

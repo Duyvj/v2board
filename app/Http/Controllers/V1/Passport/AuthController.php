@@ -187,52 +187,44 @@ class AuthController extends Controller
 
     public function token2Login(Request $request)
     {
+        $request->validate([
+            'token' => 'nullable|string',
+            'verify' => ['required_without:token', 'string', 'regex:/\A[a-f0-9]{32}\z/'],
+            'redirect' => 'nullable|string|max:255',
+        ]);
         if ($request->input('token')) {
-            $redirect = '/#/login?verify=' . $request->input('token') . '&redirect=' . ($request->input('redirect') ? $request->input('redirect') : 'dashboard');
-            if (config('v2board.app_url')) {
-                $location = config('v2board.app_url') . $redirect;
-            } else {
-                $location = url($redirect);
-            }
-            return redirect()->to($location)->send();
+            return redirect()->to($this->quickLoginUrl($request->input('token'), $request->input('redirect')));
         }
 
-        if ($request->input('verify')) {
-            $request->validate(['verify' => 'required|string|max:128']);
-            $key = CacheKey::get('TEMP_TOKEN', $request->input('verify'));
-            $userId = Cache::lock('redeem:' . hash('sha256', $key), 10)
-                ->get(fn() => Cache::pull($key));
-            if (!$userId) {
-                abort(500, __('Token error'));
-            }
-            $user = User::find($userId);
-            if (!$user) {
-                abort(500, __('The user does not '));
-            }
-            if ($user->banned) {
-                abort(500, __('Your account has been suspended'));
-            }
-            return $this->loginResponse($request, $user);
+        // Purchase links can only open the customer site. Enrolment requires a password.
+        if (config('app.device_mode') && $request->hasHeader('X-HWID')) {
+            DeviceService::fail(403, 'WEB_LOGIN_ONLY', 'Liên kết này chỉ dùng để đăng nhập trang khách hàng.');
         }
+        $key = CacheKey::get('TEMP_TOKEN', $request->input('verify'));
+        $ticket = Cache::lock('redeem:' . hash('sha256', $key), 10)->get(fn() => Cache::pull($key));
+        if (!is_array($ticket) || !isset($ticket['user_id'], $ticket['session_id'])) abort(500, __('Token error'));
+        $user = User::find($ticket['user_id']);
+        if (!$user || $user->banned) abort(500, __('Token error'));
+        $request->attributes->set('quick_login_session', $ticket['session_id']);
+        return $this->loginResponse($request, $user);
     }
 
     public function getQuickLoginUrl(Request $request)
     {
-        $user = AuthService::authenticate($request);
-        if (!$user) abort(403, '未登录或登陆已过期');
-
+        $request->validate(['redirect' => 'nullable|string|max:255']);
         $code = Helper::guid();
-        $key = CacheKey::get('TEMP_TOKEN', $code);
-        Cache::put($key, $user['id'], 60);
-        $redirect = '/#/login?verify=' . $code . '&redirect=' . ($request->input('redirect') ? $request->input('redirect') : 'dashboard');
-        if (config('v2board.app_url')) {
-            $url = config('v2board.app_url') . $redirect;
-        } else {
-            $url = url($redirect);
-        }
-        return response([
-            'data' => $url
-        ]);
+        Cache::put(CacheKey::get('TEMP_TOKEN', $code), [
+            'user_id' => $request->user['id'],
+            'session_id' => $request->attributes->get('session_id'),
+        ], 60);
+        return response()->json(['data' => $this->quickLoginUrl($code, $request->input('redirect'))])
+            ->header('Cache-Control', 'private, no-store');
+    }
+
+    private function quickLoginUrl(string $code, ?string $destination): string
+    {
+        $origin = rtrim(config('v2board.app_url') ?: url('/'), '/');
+        return $origin . '/#/login?' . http_build_query(['verify' => $code, 'redirect' => $destination ?: 'dashboard']);
     }
 
     public function forget(AuthForget $request)

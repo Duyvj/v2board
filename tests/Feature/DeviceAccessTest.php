@@ -10,8 +10,6 @@ use App\Models\UserDevice;
 use App\Services\AuthService;
 use App\Services\ServerService;
 use App\Services\UserService;
-use App\Utils\CacheKey;
-use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Str;
@@ -51,17 +49,18 @@ class DeviceAccessTest extends DeviceTestCase
         $this->assertEmpty((new AuthService($user))->getSessions());
     }
 
-    public function test_registration_and_quick_login_obey_the_same_limit(): void
+    public function test_registration_enrols_one_device_and_a_purchase_link_cannot_enrol_another(): void
     {
         $fields = ['email' => 'new@example.org', 'password' => self::PASSWORD];
         $this->postJson('/api/v1/app/register', $fields)->assertStatus(422);
         $this->assertSame(0, User::count());
-        $this->postJson('/api/v1/app/register', $fields, ['X-HWID' => 'ios-A'])
-            ->assertOk()->assertJsonPath('data.plan_status', 'NO_PLAN');
-        $user = User::firstOrFail();
-        Cache::put(CacheKey::get('TEMP_TOKEN', 'sample'), $user->id, 60);
-        $this->getJson('/api/v1/passport/auth/token2Login?verify=sample', ['X-HWID' => 'ios-B'])
-            ->assertForbidden()->assertJsonPath('code', 'DEVICE_LIMIT_EXCEEDED');
+        $app = $this->postJson('/api/v1/app/register', $fields, ['X-HWID' => 'ios-A'])
+            ->assertOk()->assertJsonPath('data.plan_status', 'NO_PLAN')->json('data');
+        $code = $this->purchaseCode($this->headers($app, 'ios-A'));
+        $url = '/api/v1/passport/auth/token2Login?verify=' . $code;
+        $this->getJson($url, ['X-HWID' => 'ios-B'])->assertForbidden()->assertJsonPath('code', 'WEB_LOGIN_ONLY');
+        $this->getJson($url)->assertOk()->assertDontSee('device_id');
+        $this->login(User::firstOrFail(), 'ios-B')->assertForbidden()->assertJsonPath('code', 'DEVICE_LIMIT_EXCEEDED');
         $this->assertSame(1, UserDevice::count());
     }
 
@@ -126,12 +125,14 @@ class DeviceAccessTest extends DeviceTestCase
         $this->login($user, 'device-B')->assertForbidden();
         $this->getJson(self::SUB, $this->headers($b, 'device-B'))->assertForbidden();
         $this->getJson(self::NODE)->assertJsonCount(1, 'users')->assertJsonPath('users.0.uuid', $a['uuid']);
-        $this->getJson('/api/v1/user/devices', $headers)->assertJsonPath('data.1.within_limit', false)
-            ->assertJsonPath('data.0.is_current', true)->assertDontSee('hwid_hash')->assertDontSee($a['uuid']);
+        $auth = $this->adminHeaders($this->account(['email' => 'admin@example.org', 'is_admin' => 1]));
+        $endpoint = $this->adminUrl('user/devices');
+        $this->postJson($endpoint, ['email' => $user->email], $auth)->assertOk()
+            ->assertJsonPath('data.1.within_limit', false)->assertDontSee('hwid_hash')->assertDontSee($a['uuid']);
         $other = $this->account(['email' => 'other@example.org']);
         $c = $this->login($other, 'device-C')->json('data');
-        $this->postJson('/api/v1/user/devices/remove', ['device_id' => $c['device_id']], $headers)->assertNotFound();
-        $this->postJson('/api/v1/user/devices/remove', ['device_id' => $a['device_id']], $headers)->assertOk();
+        $this->postJson($endpoint . '/remove', ['user_id' => $user->id, 'device_id' => $c['device_id']], $auth)->assertNotFound();
+        $this->postJson($endpoint . '/remove', ['user_id' => $user->id, 'device_id' => $a['device_id']], $auth)->assertOk();
         $this->getJson(self::SUB, $headers)->assertUnauthorized();
         $this->getJson(self::NODE)->assertJsonPath('users.0.uuid', $b['uuid'])->assertDontSee($a['uuid']);
         $user->update(['device_limit' => 2]);
@@ -159,7 +160,10 @@ class DeviceAccessTest extends DeviceTestCase
         $this->getJson(self::SUB, $headers)->assertForbidden()->assertJsonPath('code', 'TRAFFIC_EXHAUSTED');
         $this->assertCount(0, (new ServerService())->getAvailableUsers([1]));
         $user->update(['d' => 0]);
-        $this->getJson('/api/v1/user/resetSecurity', $headers)->assertOk();
+        $this->getJson('/api/v1/user/resetSecurity', $headers)->assertForbidden();
+        $this->assertCount(4, (new ServerService())->getAvailableUsers([1]));
+        $auth = $this->adminHeaders($this->account(['email' => 'admin@example.org', 'is_admin' => 1]));
+        $this->postJson($this->adminUrl('user/resetSecret'), ['id' => $user->id], $auth)->assertOk();
         $this->assertCount(0, (new ServerService())->getAvailableUsers([1]));
         $this->getJson(self::SUB, $headers)->assertUnauthorized();
         $this->assertNotSame($a['uuid'], $this->login($user, 'A')->assertOk()->json('data.uuid'));
@@ -200,8 +204,9 @@ class DeviceAccessTest extends DeviceTestCase
         $web = $this->postJson($link, ['verify' => $fields['verify']])->assertOk()->json('data');
         $this->postJson($link, ['verify' => $fields['verify']])->assertStatus(500);
         $webAuth = ['Authorization' => $web['auth_data']];
-        $this->getJson('/api/v1/user/devices', $webAuth)->assertJsonPath('data.0.name', 'Điện thoại của Ngọc')
-            ->assertJsonPath('data.0.is_current', false);
+        $this->getJson('/api/v1/user/devices', $webAuth)->assertForbidden();
+        $this->postJson('/api/v1/user/devices/remove', ['device_id' => $device['device_id']], $webAuth)->assertForbidden();
+        $this->getJson('/api/v1/user/resetSecurity', $webAuth)->assertForbidden();
         $this->getJson(self::SUB, $webAuth)->assertForbidden();
         $this->postJson('/api/v1/user/logout', [], $headers)->assertOk();
         $this->getJson(self::SUB, $headers)->assertUnauthorized();
@@ -217,11 +222,9 @@ class DeviceAccessTest extends DeviceTestCase
         $first = $this->login($user, 'A')->json('data');
         $other = $this->login($user, 'B')->json('data');
         $admin = $this->account(['email' => 'admin@example.org', 'is_admin' => 1]);
-        $web = $this->login($admin, null, '/api/v1/passport/auth/login')->json('data');
-        $auth = ['Authorization' => $web['auth_data']];
-        $prefix = $this->getJson('/api/v1/user/info', $auth)->assertOk()->json('data.admin_path');
-        $this->assertNotEmpty($prefix);
-        $endpoint = '/api/v1/' . $prefix . '/user/devices';
+        $auth = $this->adminHeaders($admin);
+        $this->getJson('/api/v1/user/info', $auth)->assertOk()->assertDontSee('admin_path');
+        $endpoint = $this->adminUrl('user/devices');
         $params = ['email' => $user->email];
         $this->getJson('/api/v1/user/info', $this->headers($first, 'A'))->assertDontSee('admin_path');
         $this->postJson($endpoint, $params, $this->headers($first, 'A'))->assertForbidden();
@@ -245,10 +248,8 @@ class DeviceAccessTest extends DeviceTestCase
         $a = $this->login($user, 'A')->json('data');
         $b = $this->login($user, 'B')->json('data');
         $admin = $this->account(['email' => 'admin@example.org', 'is_admin' => 1, 'plan_id' => null]);
-        $web = $this->login($admin, null, '/api/v1/passport/auth/login')->json('data');
-        $auth = ['Authorization' => $web['auth_data']];
-        $prefix = $this->getJson('/api/v1/user/info', $auth)->json('data.admin_path');
-        $url = "/api/v1/{$prefix}/plan/save";
+        $auth = $this->adminHeaders($admin);
+        $url = $this->adminUrl('plan/save');
         $plan = ['id' => 1, 'name' => 'Pro', 'transfer_enable' => 100, 'group_id' => 1, 'force_update' => 1];
         $this->postJson($url, $plan + ['device_limit' => -1], $auth)->assertUnprocessable();
         $this->postJson($url, $plan + ['device_limit' => 1], $auth)->assertOk();
@@ -267,10 +268,8 @@ class DeviceAccessTest extends DeviceTestCase
     public function test_admin_edit_keeps_group_and_resets_sessions_when_changing_password(): void
     {
         $admin = $this->account(['email' => 'admin@example.org', 'is_admin' => 1]);
-        $web = $this->login($admin, null, '/api/v1/passport/auth/login')->json('data');
-        $auth = ['Authorization' => $web['auth_data']];
-        $prefix = $this->getJson('/api/v1/user/info', $auth)->json('data.admin_path');
-        $url = "/api/v1/{$prefix}/user/update";
+        $auth = $this->adminHeaders($admin);
+        $url = $this->adminUrl('user/update');
         $user = $this->account(['invite_user_id' => $admin->id]);
         $a = $this->login($user, 'A')->json('data');
         $data = ['id' => $user->id, 'email' => $user->email, 'banned' => 0, 'is_admin' => 0, 'is_staff' => 0];

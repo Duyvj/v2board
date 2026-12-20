@@ -93,7 +93,7 @@ sudo nginx -t && sudo systemctl reload nginx
 
 Nếu dùng aaPanel hoặc reverse proxy khác, đặt web root tại `public`, chuyển các URL không trùng tệp tới `index.php`, giữ tiêu đề `Authorization` và `X-HWID`, không cache API. Tránh ghi query chứa token node vào access log. Trang khách hàng nằm ở `/`. Trang quản trị V2Board dùng đường dẫn riêng đã lưu ở bước 2.
 
-Trang khách hàng dùng theme `default` gốc của V2Board. Trong chế độ thiết bị, theme chọn bản dịch tiếng Việt cho lần mở đầu tiên và giữ ngôn ngữ người dùng đã chọn. Mục **Thiết bị** và cảnh báo được tích hợp vào theme này. Nếu đang dùng theme khác, chọn lại `default` trong cấu hình giao diện để hiện các mục đó. Giữ `APP_DEVICE_MODE=true` để app tiếp tục hoạt động.
+Trang khách hàng dùng theme `default` gốc của V2Board. Trong chế độ thiết bị, theme chọn bản dịch tiếng Việt cho lần mở đầu tiên và giữ ngôn ngữ người dùng đã chọn. Trang khách chỉ hiển thị số máy đã liên kết. Việc tra cứu, cảnh báo và gỡ máy nằm trong SPA quản trị, ở mục **用户管理 → Quản lý thiết bị**. Nếu đang dùng theme khác, chọn lại `default` để có lối tắt tải APK. Giữ `APP_DEVICE_MODE=true` để app tiếp tục hoạt động.
 
 ## 4. Khởi động hàng đợi và lịch tác vụ
 
@@ -135,14 +135,14 @@ Panel quản lý tài khoản và cấp cấu hình. Trên máy chủ VPN, dùng
 2. Đăng ký tài khoản chưa mua gói. Máy đầu nhận thông báo chưa mua gói, máy thứ hai bị từ chối. Đăng nhập web vẫn được.
 3. Kích hoạt gói 2 máy. Làm mới trên Android, đăng nhập thêm máy thứ hai. Thử máy thứ ba để xác nhận bị chặn.
 4. Chờ một chu kỳ đồng bộ nếu máy vừa được liên kết lần đầu. Chọn node, cấp quyền VPN trên Android, thử một trang web và kiểm tra dung lượng sau khi cron chạy.
-5. Vào **Thiết bị** để gỡ máy cũ. Quản trị viên cũng có thể đăng nhập **trang khách hàng** và vào **Thiết bị → Quản trị thiết bị** để tìm theo email, rồi gỡ riêng máy cần hỗ trợ.
+5. Quản trị viên mở **đường dẫn quản trị riêng** đã lưu ở bước 2, vào **用户管理 → Quản lý thiết bị**, tìm theo email rồi gỡ riêng máy cần hỗ trợ. Khách liên hệ quản trị viên khi cần đổi máy.
 
 Khi chưa có gói, hạn mức luôn là **1**. Khi có gói, ưu tiên `v2_user.device_limit` rồi đến `v2_plan.device_limit`. Giá trị 0 hoặc cả hai để trống cho phép không giới hạn. Giảm gói giữ thứ tự máy đã liên kết, đánh dấu máy vượt giới hạn và ngừng cấp quyền VPN cho các máy đó. Đăng xuất không giải phóng chỗ. Gỡ máy sẽ thu hồi phiên ngay trên panel. Hiệu lực trên node phụ thuộc vào chu kỳ đồng bộ và cách backend xử lý kết nối đang mở.
 
 <a id="canh-bao-uuid"></a>
 ## 6. Theo dõi dấu hiệu dùng chung UUID
 
-Tính năng bật mặc định trong chế độ thiết bị. Trên **trang khách hàng**, đăng nhập bằng tài khoản quản trị và mở **Thiết bị → Cảnh báo dùng chung UUID**. Nếu có cảnh báo, **Trang Chủ** cũng có đường dẫn tới danh sách. Mỗi mục cho biết email, tên và mã thiết bị, số IP, thời gian cùng hoạt động, node và lần gần nhất. Chọn **Xem tài khoản** để đối chiếu máy trước khi quyết định.
+Tính năng bật mặc định trong chế độ thiết bị. Trong **trang quản trị**, đăng nhập bằng tài khoản quản trị và mở **Quản lý thiết bị**. Nếu có cảnh báo, **Trang Chủ** cũng có đường dẫn tới danh sách. Mỗi mục cho biết email, tên và mã thiết bị, số IP, thời gian cùng hoạt động, node và lần gần nhất. Chọn **Xem tài khoản** để đối chiếu máy trước khi quyết định.
 
 - Panel đối chiếu từng UUID qua ID liên kết mà node đã nhận. Hai máy đăng ký hợp lệ trên một tài khoản có hai UUID riêng. Một IP xuất hiện ở nhiều node vẫn chỉ tính một lần.
 - Cần ít nhất 2 IP cùng hoạt động trong **tối thiểu 120 giây**, mỗi IP xuất hiện qua **ít nhất 3 báo cáo khác thời điểm**. Lịch chạy mỗi phút ở bước 4 xử lý nền. Lúc cảnh báo xuất hiện phụ thuộc vào chu kỳ gửi báo cáo và lượt chạy kế tiếp. App không phải gửi thêm yêu cầu khi đăng nhập hoặc kết nối.

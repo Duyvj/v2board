@@ -63,4 +63,30 @@ abstract class DeviceTestCase extends TestCase
     {
         return ['Authorization' => 'Bearer ' . $data['auth_data'], 'X-HWID' => $hwid];
     }
+
+    protected function adminUrl(string $path): string
+    {
+        return '/api/v1/' . config('v2board.secure_path') . '/' . $path;
+    }
+
+    protected function webHeaders(User $user): array
+    {
+        $token = $this->login($user, null, '/api/v1/passport/auth/login')->assertOk()->json('data.auth_data');
+        return ['Authorization' => $token];
+    }
+
+    protected function adminHeaders(User $user): array
+    {
+        $response = $this->login($user, null, $this->adminUrl('auth/login'))->assertOk()->assertJsonPath('data.is_admin', 1);
+        return ['Authorization' => $response->json('data.auth_data')];
+    }
+
+    protected function purchaseCode(array $headers, string $path = 'user/getQuickLoginUrl'): string
+    {
+        $url = $this->postJson('/api/v1/' . $path, ['redirect' => 'plans'], $headers)->assertOk()->json('data');
+        parse_str(explode('?', parse_url($url, PHP_URL_FRAGMENT), 2)[1], $fields);
+        $this->assertSame('plans', $fields['redirect']);
+        $this->assertMatchesRegularExpression('/\A[a-f0-9]{32}\z/', $fields['verify']);
+        return $fields['verify'];
+    }
 }

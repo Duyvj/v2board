@@ -30,9 +30,13 @@
 
 <body>
 <div id="root"></div>
+@if (config('app.device_mode'))
+    <script src="/assets/admin/devices.js?v={{filemtime(public_path('assets/admin/devices.js'))}}"
+            data-demo="{{ (int) config('noi_demo', false) }}"></script>
+@endif
 <script src="/assets/admin/vendors.async.js?v={{$version}}"></script>
 <script src="/assets/admin/components.async.js?v={{$version}}"></script>
-<script src="/assets/admin/umi.js?v={{$version}}"></script>
+<script src="/assets/admin/umi.js?v={{$version}}-{{filemtime(public_path('assets/admin/umi.js'))}}"></script>
 </body>
 
 </html>

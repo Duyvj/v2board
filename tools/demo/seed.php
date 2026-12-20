@@ -21,8 +21,8 @@ if (!Schema::hasTable('v2_user')) {
         DB::unprepared(file_get_contents(__DIR__ . '/schema.sql'));
         DB::table('v2_knowledge')->insert([
             'language' => 'vi-VN', 'show' => 1, 'sort' => 1, 'updated_at' => time(),
-            'category' => 'Bản thử Windows', 'title' => 'Đăng nhập Android và quản lý thiết bị',
-            'body' => "Vào mục **Thiết bị** trên web để tải APK, xem số máy đã liên kết hoặc gỡ máy cũ.\n\n"
+            'category' => 'Bản thử Windows', 'title' => 'Đăng nhập Android và đổi máy',
+            'body' => "Chọn **Tải app Android** ở **Trang Chủ**. Khi cần đổi máy, hãy liên hệ quản trị viên. Đăng xuất vẫn giữ chỗ của máy.\n\n"
                 . "Trên giả lập Android Studio, nhập `http://10.0.2.2:18086` làm địa chỉ máy chủ. "
                 . "Để thử qua USB, xem DOC-TRUOC.txt trong bộ cài Windows.\n\n"
                 . "Bản thử chỉ dùng tài khoản mẫu và gói 0 ₫. Bạn cần node VPN riêng để kết nối Internet.",

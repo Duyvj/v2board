@@ -21125,6 +21125,12 @@
                             className: "nav-main-link-icon si si-bar-chart"
                         })
                     }]
+                };
+                if (window.v2boardDeviceAdmin) {
+                    const devices = {title:"Quản lý thiết bị", type:"item", href:"/devices",
+                        icon:o.a.createElement("i", {className:"nav-main-link-icon si si-screen-smartphone"})};
+                    if (window.v2boardDeviceAdmin.demo) this.state.nav = [devices];
+                    else this.state.nav.splice(this.state.nav.findIndex(item => item.href === "/user") + 1, 0, devices);
                 }
             }
             componentDidMount() {}
@@ -21244,6 +21250,7 @@
                 )
             }
             logout() {
+                window.v2boardDeviceAdmin && window.v2boardDeviceAdmin.logout(),
                 Object(f["g"])(),
                 s.a.push("/login")
             }
@@ -22359,7 +22366,7 @@
                 }, p.a.createElement("label", {
                     for: "example-text-input-alt"
                 }, "\u8bbe\u5907\u6570\u9650\u5236"), p.a.createElement(u["a"], {
-                    placeholder: "\u7559\u7a7a\u5219\u4e0d\u9650\u5236",
+                    placeholder: window.v2boardDeviceAdmin ? "Để trống để dùng giới hạn của gói. Nhập 0 để bỏ giới hạn. Chưa mua gói được 1 máy." : "\u7559\u7a7a\u5219\u4e0d\u9650\u5236",
                     defaultValue: t.device_limit,
                     onChange: e=>this.formChange("device_limit", e.target.value)
                 })), p.a.createElement("div", {
@@ -70843,16 +70850,16 @@
             resetSecret(e) {
                 var t = this;
                 p["a"].confirm({
-                    title: "\u91cd\u7f6e\u5b89\u5168\u4fe1\u606f",
-                    content: "\u786e\u5b9a\u8981\u91cd\u7f6e".concat(e.email, "\u7684\u5b89\u5168\u4fe1\u606f\u5417\uff1f"),
+                    title: window.v2boardDeviceAdmin ? "Thu hồi tất cả thiết bị?" : "\u91cd\u7f6e\u5b89\u5168\u4fe1\u606f",
+                    content: window.v2boardDeviceAdmin ? "Tất cả máy của " + e.email + " sẽ bị đăng xuất và mất UUID hiện tại. Để chỉ gỡ một máy, hãy dùng Quản lý thiết bị." : "\u786e\u5b9a\u8981\u91cd\u7f6e".concat(e.email, "\u7684\u5b89\u5168\u4fe1\u606f\u5417\uff1f"),
                     onOk() {
                         t.props.dispatch({
                             type: "user/resetSecret",
                             id: e.id
                         })
                     },
-                    okText: "\u786e\u5b9a",
-                    cancelText: "\u53d6\u6d88"
+                    okText: window.v2boardDeviceAdmin ? "Thu hồi tất cả" : "\u786e\u5b9a",
+                    cancelText: window.v2boardDeviceAdmin ? "Giữ lại" : "\u53d6\u6d88"
                 })
             }
             delUser(e) {
@@ -70934,11 +70941,12 @@
                         return e
                     }
                 }, {
-                    title: "\u8bbe\u5907\u6570",
+                    title: window.v2boardDeviceAdmin ? "Thiết bị" : "\u8bbe\u5907\u6570",
                     dataIndex: "device_limit",
-                    key: "updated_at",
-                    sorter: (e,t) => e.alive_ip - t.alive_ip,
+                    key: window.v2boardDeviceAdmin ? "device_count" : "updated_at",
+                    sorter: window.v2boardDeviceAdmin ? true : (e,t) => e.alive_ip - t.alive_ip,
                     render: (e,t)=>{
+                        if (window.v2boardDeviceAdmin) return window.v2boardDeviceAdmin.count(t);
                         var deviceCount = t.alive_ip !== null ? t.alive_ip : 0 ;
                         var deviceLimit = t.device_limit !== null ? t.device_limit : "∞";
                         return t.ips ? g.a.createElement(f["a"], {
@@ -71001,7 +71009,7 @@
                                 key: t.email
                             }, g.a.createElement("a", null, g.a.createElement(u["a"], {
                                 type: "plus"
-                            }), " \u5206\u914d\u8ba2\u5355"))), g.a.createElement(c["a"].Item, null, g.a.createElement("a", {
+                            }), " \u5206\u914d\u8ba2\u5355"))), g.a.createElement(c["a"].Item, null, window.v2boardDeviceAdmin ? window.v2boardDeviceAdmin.action(t) : g.a.createElement("a", {
                                 onClick: ()=>Object(L["a"])(t.subscribe_url)
                             }, g.a.createElement(u["a"], {
                                 type: "copy"
@@ -71009,7 +71017,7 @@
                                 onClick: ()=>this.resetSecret(t)
                             }, g.a.createElement(u["a"], {
                                 type: "reload"
-                            }), " \u91cd\u7f6eUUID\u53ca\u8ba2\u9605URL")), g.a.createElement(c["a"].Item, {
+                            }), window.v2boardDeviceAdmin ? " Thu hồi tất cả thiết bị" : " \u91cd\u7f6eUUID\u53ca\u8ba2\u9605URL")), g.a.createElement(c["a"].Item, {
                                 onClick: ()=>this.orderFilter("user_id", "=", t.id)
                             }, g.a.createElement("a", null, g.a.createElement(u["a"], {
                                 type: "account-book"
@@ -71207,7 +71215,7 @@
                     type: "plus"
                 }), " \u5206\u914d\u8ba2\u5355"))), g.a.createElement("li", {
                     className: "ant-dropdown-menu-item"
-                }, g.a.createElement("a", {
+                }, window.v2boardDeviceAdmin ? window.v2boardDeviceAdmin.action(this.record) : g.a.createElement("a", {
                     onClick: ()=>{
                         var e;
                         return Object(L["a"])(null === (e = this.record) || void 0 === e ? void 0 : e.subscribe_url)
@@ -71223,7 +71231,7 @@
                     onClick: ()=>this.resetSecret(this.record)
                 }, g.a.createElement(u["a"], {
                     type: "reload"
-                }), " \u91cd\u7f6eUUID\u53ca\u8ba2\u9605URL")), g.a.createElement("li", {
+                }), window.v2boardDeviceAdmin ? " Thu hồi tất cả thiết bị" : " \u91cd\u7f6eUUID\u53ca\u8ba2\u9605URL")), g.a.createElement("li", {
                     className: "ant-dropdown-menu-item",
                     onClick: ()=>{
                         var e;
@@ -71736,7 +71744,7 @@
                                     });
                                 case 2:
                                     return e.next = 4,
-                                    Object(o["b"])("/passport/auth/login", n);
+                                    Object(o["b"])(window.v2boardDeviceAdmin ? window.v2boardDeviceAdmin.loginPath : "/passport/auth/login", n);
                                 case 4:
                                     return t = e.sent,
                                     e.next = 7,
@@ -71759,7 +71767,7 @@
                                     }
                                     return e.abrupt("return");
                                 case 11:
-                                    s.a.push("/dashboard");
+                                    s.a.push(window.v2boardDeviceAdmin ? window.v2boardDeviceAdmin.landing() : "/dashboard");
                                 case 12:
                                 case "end":
                                     return e.stop()
@@ -81490,7 +81498,7 @@
                                         type: "user/getUserInfo"
                                     });
                                 case 10:
-                                    return e.abrupt("return", h.a.push(n || "dashboard"));
+                                    return e.abrupt("return", h.a.push(window.v2boardDeviceAdmin && window.v2boardDeviceAdmin.demo ? "/devices" : n || "dashboard"));
                                 case 11:
                                 case "end":
                                     return e.stop()
@@ -82372,6 +82380,10 @@
             exact: !0,
             component: n("d1ca").default
         }];
+        if (window.v2boardDeviceAdmin) {
+            const page = window.v2boardDeviceAdmin.install(i.a, n("Bl7J").a, n("kLXV").a, n("tsqr").a);
+            u.push({path:"/devices", exact:true, component:page});
+        }
         window.g_routes = u;
         var h = n("PszG");
         h.applyForEach("patchRoutes", {
@@ -98399,7 +98411,8 @@
                 }, "\u7acb\u5373\u5904\u7406")))),
                 l.a.createElement(c["a"], i()({}, this.props, {
                     title: "\u4eea\u8868\u76d8"
-                }), this.state.queueStatus && "running" !== this.state.queueStatus && l.a.createElement("div", {
+                }), window.v2boardDeviceAdmin && l.a.createElement(window.v2boardDeviceAdmin.Banner),
+                this.state.queueStatus && "running" !== this.state.queueStatus && l.a.createElement("div", {
                     className: "row"
                 }, l.a.createElement("div", {
                     className: "col-lg-12"
@@ -100402,7 +100415,8 @@
                                 buffer: e.t0
                             };
                         case 20:
-                            if (403 !== a.status) {
+                            if ((403 !== a.status && !(window.v2boardDeviceAdmin && a.status === 401)) ||
+                                (window.v2boardDeviceAdmin && s.code === "ADMIN_LOGIN_REQUIRED")) {
                                 e.next = 24;
                                 break
                             }
@@ -109018,7 +109032,7 @@
                                     });
                                 case 2:
                                     return e.next = 4,
-                                    Object(o["b"])("/passport/auth/login", {
+                                    Object(o["b"])(window.v2boardDeviceAdmin ? window.v2boardDeviceAdmin.loginPath : "/passport/auth/login", {
                                         email: n,
                                         password: r
                                     });
@@ -109045,7 +109059,7 @@
                                     }
                                     return e.abrupt("return");
                                 case 12:
-                                    return s.a.push("/dashboard"),
+                                    return s.a.push(window.v2boardDeviceAdmin ? window.v2boardDeviceAdmin.landing() : "/dashboard"),
                                     e.next = 15,
                                     i({
                                         type: "user/getUserInfo"
@@ -113488,13 +113502,13 @@
             r["a"].success("\u590d\u5236\u6210\u529f")
         }
         function d(e) {
-            return window.localStorage.setItem("authorization", e)
+            return window.v2boardDeviceAdmin ? window.v2boardDeviceAdmin.save(e) : window.localStorage.setItem("authorization", e)
         }
         function p() {
-            return window.localStorage.removeItem("authorization")
+            return window.v2boardDeviceAdmin ? window.v2boardDeviceAdmin.clear() : window.localStorage.removeItem("authorization")
         }
         function m() {
-            return window.localStorage.getItem("authorization")
+            return window.v2boardDeviceAdmin ? window.v2boardDeviceAdmin.token() : window.localStorage.getItem("authorization")
         }
     },
     ykC2: function(e, t, n) {

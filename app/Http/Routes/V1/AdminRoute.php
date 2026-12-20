@@ -7,8 +7,13 @@ class AdminRoute
 {
     public function map(Registrar $router)
     {
+        $prefix = config('v2board.secure_path', config('v2board.frontend_admin_path', hash('crc32b', config('app.key'))));
+        if (config('app.device_mode')) {
+            // Reuse the password checks and rate limits. Only this route issues admin sessions.
+            $router->post($prefix . '/auth/login', 'V1\\Passport\\AuthController@login')->name('v2board.admin.login');
+        }
         $router->group([
-            'prefix' => config('v2board.secure_path', config('v2board.frontend_admin_path', hash('crc32b', config('app.key')))),
+            'prefix' => $prefix,
             'middleware' => ['admin', 'log'],
         ], function ($router) {
             // Config
@@ -106,9 +111,9 @@ class AdminRoute
             $router->post('/order/detail', 'V1\\Admin\\OrderController@detail');
             // User
             $router->get ('/user/fetch', 'V1\\Admin\\UserController@fetch');
-            $router->post('/user/devices', 'V1\\Admin\\UserController@devices');
-            $router->get ('/user/deviceAlerts', 'V1\\Admin\\UserController@deviceAlerts');
-            $router->post('/user/devices/remove', 'V1\\Admin\\UserController@removeDevice');
+            $router->post('/user/devices', 'V1\\Admin\\DeviceController@index');
+            $router->get ('/user/deviceAlerts', 'V1\\Admin\\DeviceController@alerts');
+            $router->post('/user/devices/remove', 'V1\\Admin\\DeviceController@remove');
             $router->post('/user/update', 'V1\\Admin\\UserController@update');
             $router->get ('/user/getUserInfoById', 'V1\\Admin\\UserController@getUserInfoById');
             $router->post('/user/generate', 'V1\\Admin\\UserController@generate');

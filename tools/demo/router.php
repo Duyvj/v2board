@@ -21,7 +21,7 @@ if ($path === '/clients/noi-vpn.apk') {
     readfile($apk);
     exit;
 }
-if (preg_match('#^/theme/default/assets/(?:[a-zA-Z0-9_-]+/)*[a-zA-Z0-9_. -]+\.(?:png|ttf|eot|woff2?|svg|js|css)$#D', rawurldecode($path))) {
+if (preg_match('#^/(?:theme/default/assets|assets/admin)/(?:[a-zA-Z0-9_-]+/)*[a-zA-Z0-9_. -]+\.(?:png|ttf|eot|woff2?|svg|js|css)$#D', rawurldecode($path))) {
     return false;
 }
 if ($path === '/api/v1/passport/comm/sendEmailVerify' || $path === '/api/v1/passport/auth/forget') {
@@ -48,16 +48,21 @@ if (str_starts_with($path, '/api/v1/user/') && !in_array(substr($path, 8), $rout
     echo json_encode(['message' => 'Tính năng này cần máy chủ V2Board đầy đủ và không khả dụng trong bản thử Windows.']);
     exit;
 }
-if ($path !== '/' && !str_starts_with($path, '/api/v1/')) {
+if (!in_array($path, ['/', '/admin'], true) && !preg_match('#^/[0-9a-f]{8}$#D', $path) && !str_starts_with($path, '/api/v1/')) {
     http_response_code(404);
     exit;
 }
 require __DIR__ . '/bootstrap.php';
-// Permit only the three admin actions used by the local device demo.
+// Permit admin sign-in and only the three actions used by the local device demo.
 // Laravel's admin middleware still authenticates each of these requests.
-$admin = hash('crc32b', config('app.key')) . '/user/';
-array_push($routes, $admin . 'devices', $admin . 'devices/remove', $admin . 'deviceAlerts');
-if ($path !== '/' && !in_array(substr($path, 8), $routes, true)) {
+$panel = '/' . hash('crc32b', config('app.key'));
+if ($path === '/admin') {
+    header('Location: ' . $panel . '#/devices', true, 302);
+    exit;
+}
+$admin = substr($panel, 1) . '/user/';
+array_push($routes, substr($panel, 1) . '/auth/login', $admin . 'devices', $admin . 'devices/remove', $admin . 'deviceAlerts');
+if ($path !== '/' && $path !== $panel && !in_array(substr($path, 8), $routes, true)) {
     http_response_code(404);
     exit;
 }

@@ -26,10 +26,12 @@ class DefaultThemeTest extends DeviceTestCase
             ->assertSee('<title>My V2Board</title>', false)->assertSee("color: 'green'", false)
             ->assertSee('<!-- original custom html -->', false)
             ->assertSee('/theme/default/assets/umi.css')->assertSee('/theme/default/assets/umi.js')
-            ->assertSee('/theme/default/assets/devices.js')->assertSee('https://vpn.example/client.apk')
+            ->assertSee('/theme/default/assets/app.js')->assertSee('https://vpn.example/client.apk')
+            ->assertDontSee('devices.js')->assertDontSee('/assets/admin/')
             ->assertDontSee('/noi/')->assertDontSee(config('v2board.secure_path'));
         $this->get('/' . config('v2board.secure_path'))->assertOk()->assertViewIs('admin')
-            ->assertSee('/assets/admin/umi.js')->assertDontSee('devices.js');
+            ->assertSee('/assets/admin/umi.js')->assertSee('/assets/admin/devices.js')
+            ->assertDontSee('/theme/default/assets/app.js');
     }
 
     public function test_legacy_installations_use_the_same_stock_theme_without_device_overrides(): void
@@ -37,7 +39,8 @@ class DefaultThemeTest extends DeviceTestCase
         config(['app.device_mode' => false]);
         $this->get('/')->assertOk()->assertViewIs('theme::default.dashboard')
             ->assertSee('<title>V2Board</title>', false)
-            ->assertSee('/theme/default/assets/umi.js')->assertDontSee('devices.js');
+            ->assertSee('/theme/default/assets/umi.js')->assertDontSee('/theme/default/assets/app.js');
+        $this->get('/' . config('v2board.secure_path'))->assertOk()->assertDontSee('/assets/admin/devices.js');
     }
 
     public function test_stock_node_status_shows_only_display_fields_to_web_sessions(): void
@@ -79,10 +82,11 @@ class DefaultThemeTest extends DeviceTestCase
             'ticket/fetch', 'knowledge/fetch', 'stat/getTrafficLog', 'invite/fetch', 'invite/details'] as $path) {
             $this->getJson('/api/v1/user/' . $path, $headers)->assertOk()->assertJsonStructure(['data']);
         }
-        $this->getJson('/api/v1/user/devices', $headers)->assertOk()
-            ->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', $phone['device_id']);
+        $this->getJson('/api/v1/user/devices', $headers)->assertForbidden()
+            ->assertJsonPath('code', 'DEVICE_ADMIN_REQUIRED');
         $this->getJson('/api/v1/user/info', $headers)->assertOk()->assertJsonPath('data.uuid', null)
-            ->assertJsonPath('data.plan_status', 'NO_PLAN')->assertDontSee('admin_path');
+            ->assertJsonPath('data.plan_status', 'NO_PLAN')->assertJsonPath('data.device_count', 1)
+            ->assertDontSee('admin_path');
         $this->assertSame(1, UserDevice::count());
     }
 }

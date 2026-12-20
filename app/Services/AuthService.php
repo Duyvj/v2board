@@ -30,6 +30,14 @@ class AuthService
             if (!$user || $user->banned || $user->password !== $this->user->password) {
                 abort(403, __('Incorrect email or password'));
             }
+            // An unredeemed purchase link dies with its source session, including
+            // when an administrator removes the phone while its browser is opening.
+            $source = $request->attributes->get('quick_login_session');
+            if ($source !== null && !self::session($user->id, $source)) abort(500, __('Token error'));
+            $adminLogin = $request->routeIs('v2board.admin.login');
+            if ($adminLogin && (!$user->is_admin || $request->hasHeader('X-HWID'))) {
+                DeviceService::fail(403, 'ADMIN_LOGIN_REQUIRED', 'Tài khoản này không có quyền quản trị.');
+            }
             $details = [];
             $device = null;
             if (config('app.device_mode') && $request->hasHeader('X-HWID')) {
@@ -39,11 +47,11 @@ class AuthService
             }
             $user->last_login_at = time();
             $user->saveOrFail();
-            return $details + $this->issueSession($request, $user, $device);
+            return $details + $this->issueSession($request, $user, $device, $adminLogin);
         });
     }
 
-    private function issueSession(Request $request, User $user, ?UserDevice $device = null): array
+    private function issueSession(Request $request, User $user, ?UserDevice $device, bool $adminLogin): array
     {
         $guid = Helper::guid();
         $claims = ['id' => $user->id, 'session' => $guid];
@@ -54,10 +62,11 @@ class AuthService
             'login_at' => time(),
             'ua' => $request->userAgent(),
             'device_id' => $device->id ?? null,
+            'admin_session' => $adminLogin,
         ])) {
             abort(503, 'Không thể tạo phiên đăng nhập. Vui lòng thử lại.');
         }
-        $result = ['is_admin' => $user->is_admin, 'auth_data' => $authData];
+        $result = ['is_admin' => config('app.device_mode') ? (int)$adminLogin : $user->is_admin, 'auth_data' => $authData];
         if (!config('app.device_mode')) $result['token'] = $user->token;
         return $result;
     }
@@ -71,9 +80,9 @@ class AuthService
         } catch (\Exception $e) {
             return false;
         }
-        if (!isset($data['id'], $data['session']) || !self::checkSession($data['id'], $data['session'])) {
-            return false;
-        }
+        if (!isset($data['id'], $data['session'])) return false;
+        $session = self::session($data['id'], $data['session']);
+        if (!$session) return false;
         $user = User::find($data['id']);
         if (!$user || $user->banned) return false;
         if (isset($data['device_id'])) {
@@ -81,13 +90,19 @@ class AuthService
             (new DeviceService($user))->verify($request, $data['device_id']);
         }
         $request->attributes->set('session_id', $data['session']);
-        return $user->only(['id', 'email', 'is_admin', 'is_staff']);
+        $identity = $user->only(['id', 'email', 'is_admin', 'is_staff']);
+        // A customer login, an old token or a one-time purchase link must never
+        // gain admin permissions, even when the same account owns both sessions.
+        if (config('app.device_mode') && (empty($session['admin_session']) || isset($data['device_id']))) {
+            $identity['is_admin'] = 0;
+        }
+        return $identity;
     }
 
-    private static function checkSession($userId, $session)
+    private static function session($userId, $session): ?array
     {
         $sessions = (array)Cache::get(CacheKey::get("USER_SESSIONS", $userId), []);
-        return isset($sessions[$session]);
+        return $sessions[$session] ?? null;
     }
 
     private static function addSession($userId, $guid, $meta)
@@ -98,11 +113,15 @@ class AuthService
         return Cache::put($cacheKey, $sessions);
     }
 
-    public function getSessions()
+    public function getSessions(bool $customerView = false)
     {
         $sessions = (array)Cache::get(CacheKey::get("USER_SESSIONS", $this->user->id), []);
         foreach ($sessions as $id => $meta) {
-            unset($sessions[$id]['auth_data']);
+            if ($customerView && self::isProtectedSession($meta)) {
+                unset($sessions[$id]);
+                continue;
+            }
+            unset($sessions[$id]['auth_data'], $sessions[$id]['device_id'], $sessions[$id]['admin_session']);
         }
         return $sessions;
     }
@@ -138,13 +157,21 @@ class AuthService
         if (!Cache::put($key, $sessions)) abort(503, 'Không thể cập nhật phiên đăng nhập.');
     }
 
-    public function removeSession($sessionId)
+    private static function isProtectedSession(array $meta): bool
+    {
+        return config('app.device_mode') && (isset($meta['device_id']) || !empty($meta['admin_session']));
+    }
+
+    public function removeSession($sessionId, bool $customerView = false)
     {
         if (!is_string($sessionId) || $sessionId === '') return false;
-        return DB::transaction(function () use ($sessionId) {
+        return DB::transaction(function () use ($sessionId, $customerView) {
             User::lockForUpdate()->findOrFail($this->user->id);
             $cacheKey = CacheKey::get('USER_SESSIONS', $this->user->id);
             $sessions = (array)Cache::get($cacheKey, []);
+            if ($customerView && self::isProtectedSession($sessions[$sessionId] ?? [])) {
+                DeviceService::adminRequired();
+            }
             unset($sessions[$sessionId]);
             return Cache::put($cacheKey, $sessions);
         });
