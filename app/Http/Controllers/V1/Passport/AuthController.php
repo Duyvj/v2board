@@ -10,6 +10,7 @@ use App\Jobs\SendEmailJob;
 use App\Models\InviteCode;
 use App\Models\Plan;
 use App\Models\User;
+use App\Services\AccountDeletionService;
 use App\Services\AuthService;
 use App\Services\DeviceService;
 use App\Utils\CacheKey;
@@ -114,7 +115,7 @@ class AuthController extends Controller
         }
 
         // try out
-        if ((int)config('v2board.try_out_plan_id', 0)) {
+        if ((int)config('v2board.try_out_plan_id', 0) && !AccountDeletionService::trialUsed($email)) {
             $plan = Plan::find(config('v2board.try_out_plan_id'));
             if ($plan) {
                 $user->transfer_enable = $plan->transfer_enable * 1073741824;
@@ -146,9 +147,32 @@ class AuthController extends Controller
 
     public function login(AuthLogin $request)
     {
-        $email = $request->input('email');
-        $password = $request->input('password');
+        return $this->loginResponse($request, $this->verifiedUser($request->input('email'), $request->input('password')));
+    }
 
+    /** Public web form. It also works for people who have already removed the app. */
+    public function deleteAccount(AuthLogin $request)
+    {
+        return $this->erase($request->input('email'), $request->input('password'));
+    }
+
+    /** Signed-in customers still confirm the password, so a stolen session is not enough. */
+    public function deleteOwnAccount(Request $request)
+    {
+        $request->validate(['password' => 'required|string|max:255'], [
+            'password.*' => __('Password can not be empty'),
+        ]);
+        return $this->erase($request->user['email'], $request->input('password'));
+    }
+
+    private function erase(string $email, string $password)
+    {
+        (new AccountDeletionService())->erase($this->verifiedUser($email, $password));
+        return response()->json(['data' => true])->header('Cache-Control', 'private, no-store');
+    }
+
+    private function verifiedUser(string $email, string $password): User
+    {
         if ((int)config('v2board.password_limit_enable', 1)) {
             $passwordErrorCount = (int)Cache::get(CacheKey::get('PASSWORD_ERROR_LIMIT', $email), 0);
             if ($passwordErrorCount >= (int)config('v2board.password_limit_count', 5)) {
@@ -182,7 +206,7 @@ class AuthController extends Controller
             abort(500, __('Your account has been suspended'));
         }
 
-        return $this->loginResponse($request, $user);
+        return $user;
     }
 
     public function token2Login(Request $request)

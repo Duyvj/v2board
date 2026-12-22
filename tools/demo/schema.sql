@@ -43,10 +43,14 @@ CREATE TABLE v2_invite_code (id INTEGER PRIMARY KEY, code TEXT, status INTEGER D
     pv INTEGER DEFAULT 0, created_at INTEGER, updated_at INTEGER);
 CREATE TABLE v2_notice (id INTEGER PRIMARY KEY, show INTEGER, title TEXT, content TEXT, tags TEXT, created_at INTEGER);
 CREATE TABLE v2_ticket (id INTEGER PRIMARY KEY, user_id INTEGER, status INTEGER, created_at INTEGER);
+CREATE TABLE v2_ticket_message (id INTEGER PRIMARY KEY, user_id INTEGER, ticket_id INTEGER, message TEXT,
+    created_at INTEGER, updated_at INTEGER);
+CREATE TABLE v2_mail_log (id INTEGER PRIMARY KEY, email TEXT, subject TEXT, template_name TEXT, error TEXT,
+    created_at INTEGER, updated_at INTEGER);
 CREATE TABLE v2_knowledge (id INTEGER PRIMARY KEY, category TEXT, title TEXT, body TEXT, language TEXT,
     show INTEGER, sort INTEGER, updated_at INTEGER);
-CREATE TABLE v2_commission_log (id INTEGER PRIMARY KEY, invite_user_id INTEGER, get_amount INTEGER,
-    trade_no TEXT, order_amount INTEGER, created_at INTEGER);
+CREATE TABLE v2_commission_log (id INTEGER PRIMARY KEY, invite_user_id INTEGER, user_id INTEGER, get_amount INTEGER,
+    trade_no TEXT, order_amount INTEGER, created_at INTEGER, updated_at INTEGER);
 CREATE TABLE v2_stat_user (id INTEGER PRIMARY KEY, user_id INTEGER, u INTEGER, d INTEGER,
     record_at INTEGER, server_rate TEXT);
 CREATE TABLE v2_server_vless (

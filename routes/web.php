@@ -37,6 +37,14 @@ Route::get('/', function (Request $request) {
     return view('theme::' . config('v2board.frontend_theme', 'default') . '.dashboard', $renderParams);
 });
 
+// Public address for the account deletion link that app stores require.
+Route::get('/delete-account', function () {
+    return response()->view('delete-account', [
+        'title' => config('v2board.app_name', 'V2Board'),
+        'trial' => (int)config('v2board.try_out_plan_id', 0) > 0,
+    ])->withHeaders(['X-Frame-Options' => 'DENY', 'Referrer-Policy' => 'no-referrer']);
+});
+
 //TODO:: 兼容
 Route::get('/' . config('v2board.secure_path', config('v2board.frontend_admin_path', hash('crc32b', config('app.key')))), function () {
     return view('admin', [

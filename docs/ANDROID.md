@@ -29,6 +29,14 @@ Hạn mức áp dụng cho số máy đã liên kết. Tài khoản chưa mua g�
 
 Chỉ quản trị viên được gọi `GET /api/v1/<đường-dẫn-quản-trị>/user/deviceAlerts?page=1`. Kết quả trả tối đa 10 mục mỗi trang, không trả UUID, X-HWID hay địa chỉ IP nguồn. API này không cần thiết cho ứng dụng Android.
 
+## Xóa tài khoản
+
+Khách tự xóa tài khoản trong app ở **Tài khoản** → **Xóa tài khoản**, hoặc tại trang công khai `https://<tên-miền>/delete-account` khi không còn cài app. Cả hai cách đều yêu cầu mật khẩu và dùng chung giới hạn nhập sai với đăng nhập. Dùng địa chỉ trang này cho mục xóa tài khoản trong Google Play Console.
+
+Thao tác có hiệu lực ngay và không khôi phục được. Panel xóa email, mật khẩu, thiết bị, phiên đăng nhập, gói, số dư, lịch sử lưu lượng, yêu cầu hỗ trợ, mã mời và nhật ký email. Đơn hàng và hoa hồng được giữ để đối soát với `user_id = 0`, đơn chưa thanh toán chuyển sang đã hủy. Node ngừng nhận UUID ở lần đồng bộ kế tiếp. Nếu bật gói dùng thử, panel giữ mã băm của email trong bộ nhớ đệm 180 ngày để một email không nhận dùng thử nhiều lần.
+
+Tài khoản quản trị, nhân viên và tài khoản bị khóa không tự xóa được. Khi có đơn đã thanh toán đang xử lý, API trả 409 `ORDER_PROCESSING`.
+
 ## API chính
 
 Các đường dẫn dưới đây dùng tiền tố `/api/v1`. App gửi `Accept: application/json`, `Content-Language: vi-VN` và `X-HWID`. Sau khi đăng nhập, thêm `Authorization: Bearer <auth_data>` trên mọi yêu cầu. Không đưa mã phiên vào URL.
@@ -36,10 +44,11 @@ Các đường dẫn dưới đây dùng tiền tố `/api/v1`. App gửi `Accep
 | Phương thức và đường dẫn | Dữ liệu và phản hồi |
 | --- | --- |
 | `POST /app/login` | JSON gồm `email`, `password`, `device_name` tùy chọn. Trả `data.auth_data`, `device_id`, `device_limit`, `device_count`, `plan_status`, `can_connect` và `uuid`. |
-| `POST /app/register` | Cùng điều kiện tạo tài khoản với web. Mã mời, CAPTCHA hoặc mã email tùy cấu hình panel. App hiện mở form đăng ký trên web. |
+| `POST /app/register` | Cùng điều kiện tạo tài khoản với web. Mã mời, CAPTCHA hoặc mã email tùy cấu hình panel. App lấy các điều kiện này từ `GET /guest/comm/config` và mở trang web khi có CAPTCHA. |
 | `GET /user/getSubscribe` | Tải lại gói, hạn, lưu lượng và trạng thái thiết bị sau khi thanh toán hoặc đổi gói. |
 | `GET /app/nodes` | Danh sách node được phép và cấu hình outbound của máy đang đăng nhập. |
 | `POST /user/logout` | Thoát phiên hiện tại, giữ liên kết. |
+| `POST /user/deleteAccount` | JSON gồm `password`. Xóa vĩnh viễn tài khoản đang đăng nhập. |
 | `POST /user/getQuickLoginUrl` | Với `{"redirect":"plans"}`, tạo liên kết một lần có hiệu lực tối đa 60 giây để mở web. |
 
 Quản trị viên dùng đường dẫn quản trị riêng, mở **用户管理 → Quản lý thiết bị** để tra cứu email, xem các máy và gỡ một máy. Khách không có API xem, đổi tên hoặc gỡ máy. Những endpoint cũ `/user/devices`, `/user/devices/remove` và `/user/resetSecurity` trả `DEVICE_ADMIN_REQUIRED` trong chế độ thiết bị.

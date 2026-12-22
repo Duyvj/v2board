@@ -13,6 +13,7 @@ class UserRoute
         ], function ($router) {
             // User
             $router->post('/logout', 'V1\\User\\UserController@logout');
+            $router->post('/deleteAccount', 'V1\\Passport\\AuthController@deleteOwnAccount');
             $router->get ('/unbindTelegram', 'V1\\User\\UserController@unbindTelegram');
             $router->get ('/resetSecurity', 'V1\\User\\UserController@resetSecurity');
             $router->get ('/info', 'V1\\User\\UserController@info');

@@ -36,6 +36,7 @@ $routes = [
     'user/ticket/fetch', 'user/invite/fetch', 'user/invite/details', 'user/invite/save',
     'user/stat/getTrafficLog', 'user/update', 'user/resetSecurity',
     'passport/auth/login', 'passport/auth/register', 'passport/auth/token2Login',
+    'passport/auth/deleteAccount', 'user/deleteAccount',
     'app/login', 'app/register', 'app/nodes', 'user/info', 'user/getSubscribe',
     'user/devices', 'user/devices/remove', 'user/plan/fetch', 'user/getQuickLoginUrl',
     'user/logout', 'user/changePassword', 'user/order/save', 'user/order/detail',
@@ -48,7 +49,7 @@ if (str_starts_with($path, '/api/v1/user/') && !in_array(substr($path, 8), $rout
     echo json_encode(['message' => 'Tính năng này cần máy chủ V2Board đầy đủ và không khả dụng trong bản thử Windows.']);
     exit;
 }
-if (!in_array($path, ['/', '/admin'], true) && !preg_match('#^/[0-9a-f]{8}$#D', $path) && !str_starts_with($path, '/api/v1/')) {
+if (!in_array($path, ['/', '/admin', '/delete-account'], true) && !preg_match('#^/[0-9a-f]{8}$#D', $path) && !str_starts_with($path, '/api/v1/')) {
     http_response_code(404);
     exit;
 }
@@ -62,7 +63,7 @@ if ($path === '/admin') {
 }
 $admin = substr($panel, 1) . '/user/';
 array_push($routes, substr($panel, 1) . '/auth/login', $admin . 'devices', $admin . 'devices/remove', $admin . 'deviceAlerts');
-if ($path !== '/' && $path !== $panel && !in_array(substr($path, 8), $routes, true)) {
+if (!in_array($path, ['/', '/delete-account', $panel], true) && !in_array(substr($path, 8), $routes, true)) {
     http_response_code(404);
     exit;
 }
