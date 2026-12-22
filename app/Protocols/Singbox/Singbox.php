@@ -48,7 +48,57 @@ class Singbox
         $proxy = $this->buildProxies()[0] ?? null;
         if (!$proxy) return null;
         if (empty($proxy['transport'])) unset($proxy['transport']);
-        return $proxy;
+        if (!in_array($proxy['type'], ['vless', 'vmess', 'trojan'], true)) return $proxy;
+
+        // An option the app cannot reproduce must hide the node. Falling back to
+        // plain TCP would show "connected" without any working traffic.
+        $server = $this->servers[0];
+        if (!empty($server['encryption']) && !empty($server['encryption_settings'])) return null;
+        $settings = $server['network_settings'] ?? ($server['networkSettings'] ?? []);
+        $settings = is_array($settings) ? $settings : [];
+        switch (($server['network'] ?? '') ?: 'tcp') {
+            case 'tcp':
+            case 'ws':
+            case 'grpc':
+                return $proxy;
+            case 'httpupgrade':
+                $transport = $this->appEndpoint('httpupgrade', $settings);
+                break;
+            case 'xhttp':
+                $transport = $proxy['type'] === 'vless' ? $this->appXhttp($settings) : null;
+                break;
+            default:
+                return null;
+        }
+        return $transport ? ['transport' => $transport] + $proxy : null;
+    }
+
+    private function appEndpoint(string $type, array $settings): array
+    {
+        $transport = ['type' => $type, 'path' => ($settings['path'] ?? '') ?: '/'];
+        $host = $settings['host'] ?? ($settings['headers']['Host'] ?? null);
+        if (!empty($host)) $transport['host'] = $host;
+        return $transport;
+    }
+
+    private function appXhttp(array $settings): ?array
+    {
+        $transport = $this->appEndpoint('xhttp', $settings);
+        $transport['mode'] = ($settings['mode'] ?? '') ?: 'auto';
+        $extra = $settings['extra'] ?? [];
+        if (!is_array($extra)) return null;
+        // These affect the server or connection reuse only, not compatibility.
+        unset($extra['noSSEHeader'], $extra['scMaxBufferedPosts'], $extra['scStreamUpServerSecs'], $extra['xmux']);
+        $names = [
+            'headers' => 'headers', 'noGRPCHeader' => 'no_grpc_header', 'xPaddingBytes' => 'x_padding_bytes',
+            'scMaxEachPostBytes' => 'sc_max_each_post_bytes', 'scMinPostsIntervalMs' => 'sc_min_posts_interval_ms',
+        ];
+        foreach ($extra as $name => $value) {
+            if (empty($value)) continue;
+            if (!isset($names[$name])) return null;
+            $transport[$names[$name]] = $value;
+        }
+        return $transport;
     }
 
     protected function buildProxies()
